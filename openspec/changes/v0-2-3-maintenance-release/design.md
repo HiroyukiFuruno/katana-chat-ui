@@ -1,0 +1,9 @@
+# Design
+
+Cargo producerはmetadataで得た7 manifestの実targetを初期化する。新規または空のrepository内directoryだけへCargo標準CACHEDIR.TAGを書き、既存の非空・不正タグ・source・Git metadata・外部・symlinkは拒否する。初期化同士は専用exclusive lockで直列化する。
+
+通常Cargoの既存shared leaseは維持する。standalone initializerも共通build-cache lockのshared leaseを取り、指定された子commandが終了するまで保持する。Linux画像取得entry pointはこのwrapperから再実行し、Docker処理とreport書込みをlease内に置く。cleanupは従来どおりnonblocking exclusive leaseとopen-file/Git内容検査に従う。
+
+依存更新は公開source/checksumと7 lockを照合する。ACP 5系は具体的移行候補を評価したが、公開APIに露出する上流schema型とconsumerのexact schema要求が変わるため、patch版では最新互換3.6系を維持する。未適用候補と依存解決失敗の実ログは検証台帳へ残す。
+
+ctext 0.5.0は公開済みでもPR61の修正を含まない。zed-xim/GPUIとwinit/Floemの正常な公開graphが成立するまで、IME2件の解決には使わない。

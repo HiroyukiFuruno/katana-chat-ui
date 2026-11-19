@@ -364,6 +364,19 @@ class CargoGuardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             GUARD.validate_targets(self.fixture, [target], runner=lambda *args, **kwargs: Result())
 
+    def test_real_cargo_target_initialization_regression(self) -> None:
+        log_path = ROOT / "tmp/maintenance/cargo-guard-integration.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("w", encoding="utf-8") as log:
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/maintenance/test-cargo-guard-integration.py")],
+                cwd=ROOT,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+        self.assertEqual(0, result.returncode, f"see {log_path}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,12 @@
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+if [[ ${1:-} != "--target-lease-held" ]]; then
+  exec python3 "${root_dir}/scripts/maintenance/init-cargo-target.py" \
+    --root "$root_dir" --target-dir "$root_dir/target" \
+    -- bash "${BASH_SOURCE[0]}" --target-lease-held "$@"
+fi
+shift
 mode="matrix"
 if [[ ${1:-} == "--storybook-smoke" ]]; then
   mode="storybook-smoke"

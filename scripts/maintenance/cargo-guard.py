@@ -131,6 +131,70 @@ def validate_targets(
     return targets
 
 
+def initialize_target(path: Path, root: Path) -> Path:
+    """Tag only a newly created or completely empty in-repository target directory."""
+    root = root.resolve()
+    _validate_git_checkout(root)
+    lock_path = root / "tmp" / "maintenance" / "target-init.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+") as lock:
+        _acquire_target_init_lock(lock)
+        return _initialize_target_locked(path, root)
+
+
+def _initialize_target_locked(path: Path, root: Path) -> Path:
+    candidate = path.absolute()
+    if _path_has_symlink(candidate, root):
+        raise ValueError(f"target path contains symlink: {candidate}")
+    target = candidate.resolve()
+    try:
+        relative = target.relative_to(root)
+    except ValueError as error:
+        raise ValueError(f"target is outside repository scope: {candidate}") from error
+    if not relative.parts or ".git" in relative.parts:
+        raise ValueError(f"target overlaps repository metadata: {target}")
+    if "src" in relative.parts:
+        raise ValueError(f"target overlaps source: {target}")
+    if target.exists() and not target.is_dir():
+        raise ValueError(f"target is not a directory: {target}")
+    if target.exists() and owned_target(target):
+        return target
+    if target.exists():
+        try:
+            next(target.iterdir())
+        except StopIteration:
+            pass
+        else:
+            raise ValueError(f"target ownership tag missing or invalid: {target}")
+        _validate_git_target_contents(root, target)
+    else:
+        target.mkdir(parents=True)
+    tag = target / "CACHEDIR.TAG"
+    try:
+        descriptor = os.open(tag, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        if owned_target(target):
+            return target
+        raise ValueError(f"target ownership tag missing or invalid: {target}")
+    with os.fdopen(descriptor, "wb") as stream:
+        stream.write(CACHEDIR_TAG.encode("ascii") + b"\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    return target
+
+
+def _acquire_target_init_lock(lock) -> None:
+    if fcntl is not None:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        return
+    lock.seek(0, os.SEEK_END)
+    if lock.tell() == 0:
+        lock.write("0")
+        lock.flush()
+    lock.seek(0)
+    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+
+
 def target_paths(root: Path, cwd: Path | None = None) -> list[Path]:
     base = (cwd or Path.cwd()).resolve()
     candidates = [root / Path(manifest).parent / "target" for manifest in MANIFESTS]
@@ -296,6 +360,83 @@ def metadata_target_paths(
     return validate_targets(root, targets)
 
 
+def producer_target_paths(root: Path, command: list[str], runner=subprocess.run) -> list[Path]:
+    _, subcommand_index = _cargo_indexes(command)
+    prefix = command[:subcommand_index]
+    command_cwd = Path.cwd().resolve()
+    metadata_env = os.environ.copy()
+    metadata_options: list[str] = []
+    arguments = command[subcommand_index + 1 :]
+    index = 0
+    while index < len(arguments):
+        argument = arguments[index]
+        if argument == "--":
+            break
+        if argument == "--target-dir":
+            index += 1
+            if (
+                index >= len(arguments)
+                or arguments[index] == "--"
+                or arguments[index].startswith("-")
+            ):
+                raise ValueError("producer --target-dir requires a value")
+            target_dir = Path(arguments[index])
+            if not target_dir.is_absolute():
+                target_dir = command_cwd / target_dir
+            metadata_env["CARGO_TARGET_DIR"] = str(target_dir)
+        elif argument.startswith("--target-dir="):
+            value = argument.partition("=")[2]
+            if not value:
+                raise ValueError("producer --target-dir requires a value")
+            target_dir = Path(value)
+            if not target_dir.is_absolute():
+                target_dir = command_cwd / target_dir
+            metadata_env["CARGO_TARGET_DIR"] = str(target_dir)
+        elif argument == "--config":
+            index += 1
+            if (
+                index >= len(arguments)
+                or arguments[index] == "--"
+                or arguments[index].startswith("-")
+            ):
+                raise ValueError("producer --config requires a value")
+            metadata_options.extend(("--config", arguments[index]))
+        elif argument.startswith("--config="):
+            if not argument.partition("=")[2]:
+                raise ValueError("producer --config requires a value")
+            metadata_options.append(argument)
+        index += 1
+    targets: list[Path] = []
+    for manifest in MANIFESTS:
+        metadata = prefix + metadata_options + [
+            "metadata",
+            "--manifest-path",
+            str(root / manifest),
+            "--no-deps",
+            "--offline",
+            "--locked",
+            "--format-version",
+            "1",
+        ]
+        result = runner(
+            metadata,
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=command_cwd,
+            env=metadata_env,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"cargo metadata failed for {manifest}: exit {result.returncode}")
+        try:
+            payload = json.loads(result.stdout)
+            target = Path(payload["target_directory"])
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"cargo metadata returned invalid target for {manifest}") from error
+        targets.append(target if target.is_absolute() else root / target)
+    return targets
+
+
 def run(command: list[str], cleanup: bool, root: Path) -> int:
     path = lock_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -303,7 +444,12 @@ def run(command: list[str], cleanup: bool, root: Path) -> int:
         if not acquire(lock, blocking=not cleanup):
             print("guarded cargo command is active; refusing cache maintenance", file=sys.stderr)
             return 3
-        targets = metadata_target_paths(root, command) if cleanup else []
+        if cleanup:
+            targets = metadata_target_paths(root, command)
+        else:
+            for target in producer_target_paths(root, command):
+                initialize_target(target, root)
+            targets = []
         if cleanup and active_open_files(targets):
             print("active cargo target files detected; refusing cache maintenance", file=sys.stderr)
             return 3
