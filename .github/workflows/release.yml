@@ -34,6 +34,10 @@ env:
 
 jobs:
   release-admission:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     if: >
       inputs.verify_registry_auth != true && inputs.verify_native_ime != true && (
         github.event_name == 'workflow_dispatch' || (
@@ -64,6 +68,24 @@ jobs:
           RELEASE_PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           RELEASE_PR_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: bash scripts/release/verify-release-source.sh
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .coverage-code
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
+          path: .coverage-source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require fresh merge CI coverage and reviewed head/tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -B .coverage-code/scripts/coverage/common_chain.py consume
+          --source "$GITHUB_WORKSPACE/.coverage-source" --mode release
 
   verify-native-ime-macos:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_native_ime == true
@@ -305,6 +327,10 @@ jobs:
           PY
 
   release-verify-macos:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     needs: release-admission
     if: needs.release-admission.result == 'success'
     runs-on: macos-latest
@@ -319,9 +345,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@just
       - uses: taiki-e/install-action@cargo-llvm-cov
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .coverage-code
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-admission.outputs.source_sha }}
+          path: .coverage-source
+          fetch-depth: 0
+          persist-credentials: false
       - name: Run macOS release verification
         env:
           RELEASE_VERSION: ${{ needs.release-admission.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: just VERSION="${RELEASE_VERSION}" release-verify-macos
 
   release-verify-native-linux-aarch64:

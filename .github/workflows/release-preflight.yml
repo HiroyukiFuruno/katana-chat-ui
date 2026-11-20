@@ -14,6 +14,10 @@ env:
 
 jobs:
   release-preflight-macos:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
     runs-on: macos-latest
     env:
@@ -24,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -41,7 +45,21 @@ jobs:
             version="$(awk -F '"' '/^version = / { print "v" $2; exit }' Cargo.toml)"
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-      - run: just VERSION="${{ steps.version.outputs.version }}" release-check-macos
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .coverage-code
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          path: .coverage-source
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: just VERSION="${{ steps.version.outputs.version }}" release-check-macos
 
   release-preflight-native-linux-aarch64:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
@@ -49,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
       - uses: taiki-e/install-action@just
       - run: just release-verify-native-linux-aarch64
 

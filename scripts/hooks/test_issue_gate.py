@@ -435,6 +435,38 @@ class IssueGateTests(unittest.TestCase):
                 self.assertEqual(calls, [["just", "release-verify"]])
                 self.assertEqual(forwarded.get("COVERAGE_MIN_LINES"), "77")
 
+    def test_repository_coverage_requires_one_hundred_without_override(self) -> None:
+        repo = SCRIPT_DIR.parents[1]
+        with patch.dict(os.environ, {"COVERAGE_MIN_LINES": "99"}, clear=False):
+            environment, rejection = dispatch.release_gate_environment(repo)
+        self.assertEqual(environment.get("COVERAGE_MIN_LINES"), "100")
+        self.assertIsNotNone(rejection)
+        with patch.dict(os.environ, {"COVERAGE_MIN_LINES": "100"}, clear=False):
+            environment, rejection = dispatch.release_gate_environment(repo)
+        self.assertEqual(environment.get("COVERAGE_MIN_LINES"), "100")
+        self.assertIsNone(rejection)
+        result = subprocess.run(
+            ["just", "COVERAGE_MIN_LINES=99", "coverage"],
+            cwd=repo, capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("coverage requires 100%", result.stderr)
+        self.assertNotIn("llvm-cov", result.stdout + result.stderr)
+
+    def test_full_check_requires_both_platforms_and_coverage(self) -> None:
+        result = subprocess.run(
+            ["just", "--dump", "--dump-format", "json"],
+            cwd=SCRIPT_DIR.parents[1],
+            capture_output=True, text=True, check=True,
+        )
+        recipes = json.loads(result.stdout)["recipes"]
+        dependencies = {
+            dependency["recipe"] for dependency in recipes["check"]["dependencies"]
+        }
+        self.assertTrue(
+            {"check-macos", "check-native-linux-aarch64", "coverage"} <= dependencies
+        )
+
     def test_dispatch_fails_closed_on_empty_pre_push_input(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo, _ = repository_fixture(Path(directory))

@@ -29,3 +29,6 @@ opsx*
 # ローカルのprovider起動設定は共有しない
 /.codex/local-provider.env
 /.codex/claude-local/
+
+# ユーザーの添付原画は作業用に保持し、公開差分へ混ぜない。
+/.codex-attachments/

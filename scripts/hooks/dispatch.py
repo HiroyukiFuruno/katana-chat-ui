@@ -134,6 +134,7 @@ def run_dispatch(repo: Path, push_text: str) -> int:
         print(f"pre-push dispatcher: {error}", file=sys.stderr)
         return 1
     environment, coverage_error = release_gate_environment(repo)
+    environment["KCU_COVERAGE_REQUIRE_CLEAN_HEAD"] = "1"
     try:
         gate = subprocess.run(["just", "release-verify"], cwd=repo, env=environment, check=False)
     except OSError as error:

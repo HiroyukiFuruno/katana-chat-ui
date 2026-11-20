@@ -1,0 +1,85 @@
+name: Coverage matrix producer preparation (formal closed)
+on:
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      candidate_head:
+        description: Exact already Root-pinned candidate commit; dispatch ref must match
+        required: true
+        type: string
+      bootstrap_comment_id:
+        description: Existing Root pre-native technical handoff locator
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+jobs:
+  mac-workspace-all-features:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov@0.9.1
+      # 実exit1は失敗のまま保持し、測定完全性は別stepで検査して保存する。
+      - name: Fresh Mac execution and official reexport
+        run: |
+          python3 -I -S -B scripts/coverage/capture_driver.py \
+            --output "$GITHUB_WORKSPACE/tmp/coverage-required/mac-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Validate complete Mac measurement
+        if: always()
+        run: |
+          python3 -I -S -B scripts/coverage/mac_measurement.py \
+            --input "$GITHUB_WORKSPACE/tmp/coverage-required/mac-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Stage source-preserving producer bundle
+        if: always()
+        env:
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -B scripts/coverage/package_bundle.py --producer mac-workspace-all-features \
+            --input "$GITHUB_WORKSPACE/tmp/coverage-required/mac-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --output "$GITHUB_WORKSPACE/tmp/coverage-required/bundles/mac-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --candidate-head "$CANDIDATE_HEAD"
+      - name: Publish coverage producer bundle
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-workspace-all-features-${{ github.event.pull_request.head.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: tmp/coverage-required/bundles/mac-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+  native:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'HiroyukiFuruno/katana-chat-ui'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with:
+          components: llvm-tools-preview
+      - name: Root-pinned native bootstrap then actual isolated build probe and package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_HEAD: ${{ inputs.candidate_head }}
+          BOOTSTRAP_COMMENT_ID: ${{ inputs.bootstrap_comment_id }}
+        run: |
+          python3 -I -S -B scripts/coverage/native_job.py \
+            --head "$CANDIDATE_HEAD" --bootstrap-comment-id "$BOOTSTRAP_COMMENT_ID" \
+            --runner-temp "$RUNNER_TEMP"
+      - name: Publish coverage producer bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ inputs.candidate_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: tmp/coverage-required/bundles/native-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error

@@ -8,7 +8,7 @@ export RUSTFLAGS := env_var_or_default("RUSTFLAGS", "-D warnings")
 CARGO := env_var_or_default("CARGO", "cargo")
 GUARDED_CARGO := "\"" + REPO_ROOT + "/scripts/maintenance/cargo-guard\""
 VERSION := env_var_or_default("VERSION", `awk -F '"' '/^version = / { print $2; exit }' Cargo.toml`)
-COVERAGE_MIN_LINES := env_var_or_default("COVERAGE_MIN_LINES", "77")
+COVERAGE_MIN_LINES := env_var_or_default("COVERAGE_MIN_LINES", "100")
 E2E_HOST_MANIFEST := "tools/e2e-host-app/Cargo.toml"
 HOST_SUPPORT_MANIFEST := "tools/host-support/Cargo.toml"
 MANUAL_EGUI_MANIFEST := "tools/manual-host-egui/Cargo.toml"
@@ -74,7 +74,7 @@ outdated:
     {{RTK_CMD}}{{CARGO}} outdated --manifest-path {{MANUAL_GPUI_MANIFEST}}
     {{RTK_CMD}}{{CARGO}} outdated --manifest-path {{SCREENSHOT_MANIFEST}}
 
-check: check-macos check-native-linux-aarch64
+check: check-macos check-native-linux-aarch64 coverage
 
 # macOSで採取した画像基準を含む検査を同じOSへまとめる。
 check-macos: fmt-check lint unit-test ast-lint build-cache-guard-check repository-maintenance-check host-support-check manual-ui-check storybook-check host-e2e harness-screenshot-check release-source-check
@@ -255,9 +255,26 @@ storybook-check: storybook-entrypoint-check
 unit-test:
     {{GUARDED_CARGO}} run -- {{CARGO}} test --workspace --all-targets --all-features
 
-# Run coverage as a required full-check gate
+# 全入口で同じ公式100/0集約。CIはGit checkout Tのverifierのみ実行する。
 coverage:
-    {{GUARDED_CARGO}} run -- {{CARGO}} llvm-cov --workspace --all-features --locked --summary-only --fail-under-lines {{COVERAGE_MIN_LINES}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test "{{COVERAGE_MIN_LINES}}" = "100" || { echo "coverage requires 100%; threshold overrides are refused" >&2; exit 1; }
+    if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+        case "${GITHUB_JOB:-}" in
+            release-verify-macos) mode=release ;;
+            release-preflight-macos) mode=preflight ;;
+            *) echo 'unknown CI coverage consumer' >&2; exit 1 ;;
+        esac
+        python3 -B "$GITHUB_WORKSPACE/.coverage-code/scripts/coverage/common_chain.py" consume --source "$GITHUB_WORKSPACE/.coverage-source" --mode "$mode"
+    else
+        arguments=()
+        if [[ "${KCU_COVERAGE_REQUIRE_CLEAN_HEAD:-}" == "1" ]]; then arguments+=(--require-clean-head); fi
+        {{RTK_CMD}}python3 -B scripts/coverage/common_chain.py local --source "{{REPO_ROOT}}" "${arguments[@]}"
+    fi
+
+coverage-prepush:
+    KCU_COVERAGE_REQUIRE_CLEAN_HEAD=1 just coverage
 
 # macOS側の品質検査後に公開パッケージを検証する。
 release-verify-macos: check-macos coverage

@@ -1,5 +1,13 @@
 # Design
 
+## 必須のcoverage条件（最新人間指示）
+
+workspace/all-featuresのline coverageは100%、未到達行は0を公開必須条件とする。通常のcoverage、pre-push、CI、releaseの共通入口で強制し、閾値overrideによる低下を拒否する。86.72%は変更前の実測であり新しい受入条件を満たさない。テスト除外や対象縮小、テスト専用の商用ロジック変更で達成扱いしない。
+
+アンチパターンは「既存閾値を通過した86%を公開準備完了とする」「除外で100%へ揃える」。正しい手順は未到達行をファイル・機能別に特定し、実際の成功・失敗・境界入力を検査し、最終sourceの完全ゲートで100%と未到達0を回収する。検索語: coverage 100, fail-uncovered-lines, 必須品質ゲート。
+
+coverageは最初にworkspace/all-featuresの全検査を診断無効で通常実行し、標準の事前cleanupで古いprofileを除去する。続いて同じsourceで3 adapterの診断環境を明示的に有効にしたunit検査を実行し、`--no-report`で新しい実profileを追加する。最終reportだけで100%・未到達0を判定する。通常環境での全対象を削らず、表示レポートと閾値判定には同じprofile集合を使用する。
+
 Cargo producerはmetadataで得た7 manifestの実targetを初期化する。新規または空のrepository内directoryだけへCargo標準CACHEDIR.TAGを書き、既存の非空・不正タグ・source・Git metadata・外部・symlinkは拒否する。初期化同士は専用exclusive lockで直列化する。
 
 通常Cargoの既存shared leaseは維持する。standalone initializerも共通build-cache lockのshared leaseを取り、指定された子commandが終了するまで保持する。Linux画像取得entry pointはこのwrapperから再実行し、Docker処理とreport書込みをlease内に置く。cleanupは従来どおりnonblocking exclusive leaseとopen-file/Git内容検査に従う。
@@ -7,3 +15,51 @@ Cargo producerはmetadataで得た7 manifestの実targetを初期化する。新
 依存更新は公開source/checksumと7 lockを照合する。ACP 5系は具体的移行候補を評価したが、公開APIに露出する上流schema型とconsumerのexact schema要求が変わるため、patch版では最新互換3.6系を維持する。未適用候補と依存解決失敗の実ログは検証台帳へ残す。
 
 ctext 0.5.0は公開済みでもPR61の修正を含まない。zed-xim/GPUIとwinit/Floemの正常な公開graphが成立するまで、IME2件の解決には使わない。
+
+## UI品質の是正フィードバック
+
+表示が成立し同一frameが3hostへ渡ることは、見た目の完成の証明ではない。ユーザーが提示原画を受け入れ難いと指摘した事実を、機能テストやcoverageの成功で上書きしない。使用中KUC0.6.1のentryは132×18固定、Cardには通常surfaceがなく、KCUも独自code role/比例幅設定/diff全文連結を行っている。KUC標準部品の選択・構成を見直せる範囲と、上流描画契約が不足する範囲を実sourceで分ける。
+
+アンチパターン: 『pure KUCだから外観も完成済み』『サイズDTOを増やせば固定描画も変わる』『新themeへ切り替えれば解決する』。正しくは実際に呼ぶ公開rendererのpaint/measure/hit契約、字形・コード表示、操作領域、階層と余白を検証して改善対象を確定する。別repoに必要な修正はIssue/外部編集許可/既存担当・寄稿手順を守る。新しいhost固有paintやconsumerフォント回避を追加して共有UI能力の不足を隠さない。検索語: UI品質、2026、132x18、KUC core、code role、monospace。
+
+### コード表示の局所修正
+
+fenced codeは公開KUCのcode text/font roleを使用し、言語情報をaccessibility labelに保持する。独立code rendererは既定monospace catalogを使い、本文System rendererは維持する。KUCの文書描画が参照するdocument-codeが未指定の場合だけ、呼び出し元の既存code FontTokenをその名前へコピーする。明示document-codeを上書きせず、新しい字体候補や配色を追加しない。
+
+リンクhitのglyph幅と選択advance幅は異なる契約なので同幅を要求しない。実canvasのglyph左右端とhitを厳密照合し、hitのadvance内包含、選択画素のadvance内限定、全文とcode-only copyの保持を検査する。標準light/darkの選択run高と等幅性、明示document-codeの保持も回帰化する。
+
+原画のagent確認と自動の変更領域検査により、3サイズでコード矩形内だけの変更、empty/thinkingの完全不変、Linux全5ケースで3host一致を確認して期待SHAを更新する。画像の完全一致、viewport、対象数、30秒条件は維持する。これはコード表示の修正であり、操作部品・diff階層・余白を含む画面全体のデザイン完成ではない。
+
+### 共通UIの構成と入力geometry
+
+headerは公開rendererの実descendant境界から高さを求め、左右16pxと最大560pxの会話laneを同じprivate geometryで扱う。新規会話・履歴・主操作・設定入口には実44pxのButtonを使う。providerと設定値の全文は別のWrap Textへ置き、固定entryへ高さだけ指定する回避はしない。固定entry能力はKUC #158で独立追跡する。
+
+設定と候補は共有runtimeのprivate表示状態で切り替える。既存のvendor/control ID・raw value・typed actionを保持し、現surfaceで無効または削除された選択肢は古いframeからもdispatchしない。通常の選択面は独立ScrollAreaで背後会話を除き、入力欄の内部scrollとは分離する。公開enumやsurfaceの必須fieldを増やさない。
+
+短高ではheader・全会話または選択面・composerをin-flow Columnへ並べ、外側のScrollAreaで辿る。Columnの自然高は公開KUCがusizeで合算するため、全会話をu16の絶対位置へ押し込まない。composerの原点は実TextAreaのdocument hitから求める。空のlayout containerにはhitがないので、そのIDがあると推測して位置を取得しない。選択面の初期位置は実測headerと同じ明示geometryに従う。入力開始時には入力欄とcaretを可視領域へ戻す。
+
+TextSurfaceのlayout・caret・preeditはsignedなglobal座標を維持し、描画だけを既存underlay付きlocal Canvasへ行い、可視intersectionを公開blitで戻す。sourceの行位置はCanvas契約のphysical scaleへ変換する。返すinput hitとviewport clipには同じintersection式を使う。内部scroll分はglyphとlayoutの両方へ反映し、通常の正位置描画では変更前の全pixelと一致させる。
+
+messageは既存role labelを見出しへ、status・本文・thinking等を別の階層へ投影する。実測した全in-flow descendantと上下paddingから行高を得る。本文の元ID/sourceを幅付きColumn内に保持し、本文自身のwidthだけでhitの幅も変わると推測しない。末尾のhit outsetを含めてlane内へ収める。
+
+outputは種類・summary・path等のmetadata・元source・status・操作を分ける。Diffの前後sourceは現段階で常時全文を保持する。private details開閉と追加keyboard navigationは、この構造化だけで実装済みとしない。全体の機能回帰・原画確認・完全品質ゲート・同じ公開版の受入は、各componentのfocused成功とは別に回収する。
+
+## 実SDK入力を再現できるnative測定
+
+FloemはviewのFocusLostとWindowLostFocusを別に配送する。双方を同じprivate updateへ接続し、KUCの既存FocusLost処理を共用する。Continueを返して既存observerを妨げず、二重通知・遅着IME・再focusの契約を保持する。未公開source3b3710…では両実IME操作が成功したが、公開版と最終依存更新後の受入を代替しない。
+
+focus検証のプログラムは公開mount APIだけの通常exampleとして管理し、商用コードへ検証専用の入力口を増やさない。既存Storybook/Floem appとdocument extent契約testを維持した4役割について、Cargoの実artifact identityとsource・全7lock・compiler・全rawを照合する。example/testには既定の対象境界を使用し、新しい除外で計測不能なconsumerを隠さない。
+
+Mac単体の閾値失敗を成功に変えず、全検査と測定保存が成功した場合だけnative補完へ進める。最終の受入には、同じ公式LLVM JSONによる100%/未到達0と実CIを要求する。現状は未適用候補のunit/独立reviewまでであり、通常検査・pre-push・CI・releaseの正式な共通入口が完成したとは扱わない。
+
+CIは宣言されたDockerfileと一次baseから必要なGUI/フォント/IBus/Mozc環境をbuildし、取得した実image IDを固定する。ローカル比較用imageの輸送や新registry公開を条件にしない。共有display・利用者のkeyboard/clipboard・provider認証は使用せず、検証自身が起動・入力・描画・終了を回収する。
+
+### 共通の測定とCIの実行順
+
+既存CIにMac測定、Mac測定成功後のnative測定、最終集約の3段を置く。測定段の正常終了は全検査・保存・照合の完全性であり、100%の品質合格ではない。最終集約だけが同じ公式JSONの100%・未到達0を判定する。過去のMac閾値失敗を成功へ書き換えない。
+
+集約は依存jobが失敗・skip・cancelでも必ず起動し、両測定と既存必須jobの全成功を先に検査する。source・全7lock・compiler/LLVM・全rawとGitHubのrun/attempt/job/upload/artifactを照合し、片側欠落や古いattemptの混在を拒否する。実行コードはworkflowのGit checkoutから読み、測定artifactから復元・importしない。
+
+通常のローカル検査は自足したfresh測定と同じ最終判定を使い、pre-pushにはclean HEAD照合を加える。未来のCI結果やRootコメント配送をローカル検査の前提にしない。CI集約自身は完了したproducerを確認し、run全体の成功を待つ自己循環を作らない。merge後は公開対象Mで新しい同CIを実行し、公開側が完了したrun全体と最終review対象Hとの関係を確認する。HのprofileをMへ付け替えない。
+
+Storybookは同じ計測binaryで既存smokeと無引数の対話起動を分けて確認する。後者は専用displayで描画後に通常のwindow closeを要求し、既存30秒内の自然終了を確認する。終了のための強制signalを正常終了に読み替えない。現在は未適用案の実装・検査中であり、実CI・100%・公開版受入の完了ではない。
