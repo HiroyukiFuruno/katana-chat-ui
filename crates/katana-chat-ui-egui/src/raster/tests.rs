@@ -4,6 +4,7 @@ use eframe::egui;
 use katana_chat_ui::{ChatSession, ChatUiSurface};
 
 mod actions;
+mod controller_error_contracts;
 mod ime_anchor;
 mod input;
 
@@ -106,3 +107,5 @@ fn assert_no_kuc_upload(output: &mut egui::FullOutput, expected_size: [usize; 2]
     output.textures_delta.clear();
     assert!(!uploaded);
 }
+
+mod effects;

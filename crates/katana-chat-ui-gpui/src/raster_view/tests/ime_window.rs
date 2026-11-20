@@ -1,6 +1,11 @@
+use std::{cell::RefCell, rc::Rc};
+
 use super::super::GpuiKucView;
 use gpui::{Entity, EntityInputHandler, TestAppContext, px, size};
-use katana_chat_ui::{ChatSession, ChatUiSurface, kuc::ChatUiRuntimeInput};
+use katana_chat_ui::{
+    ChatSession, ChatUiSurface,
+    kuc::{ChatUiRuntimeEffect, ChatUiRuntimeInput, ChatUiRuntimeKey},
+};
 
 #[gpui::test]
 fn marked_text_exposes_a_virtual_document_and_commits_its_base_range(cx: &mut TestAppContext) {
@@ -17,8 +22,71 @@ fn empty_preedit_clears_the_marked_range_without_changing_the_draft(cx: &mut Tes
     assert_eq!(run_empty_preedit_clear(cx), Ok(()));
 }
 
+#[gpui::test]
+fn unmarked_none_commits_replace_selection_then_advance_utf16_caret(cx: &mut TestAppContext) {
+    assert_eq!(run_unmarked_commits(cx), Ok(()));
+}
+
+fn run_unmarked_commits(cx: &mut TestAppContext) -> Result<(), String> {
+    let effects = Rc::new(RefCell::new(Vec::new()));
+    let observed = effects.clone();
+    let (view, cx) = view_for("a😀b", cx, move |effect, _| {
+        observed.borrow_mut().push(effect);
+        None
+    })?;
+    focus_composer(&view, cx)?;
+    select_all(&view, cx);
+    draw(cx);
+    assert_eq!(
+        virtual_snapshot(&view, cx, 4),
+        (Some("a😀b".into()), None, Some(0..4))
+    );
+    commit_marked_text(&view, cx, None, "日本");
+    draw(cx);
+    assert_eq!(
+        virtual_snapshot(&view, cx, 2),
+        (Some("日本".into()), None, Some(2..2))
+    );
+    commit_marked_text(&view, cx, None, "😀");
+    draw(cx);
+    assert_eq!(
+        virtual_snapshot(&view, cx, 4),
+        (Some("日本😀".into()), None, Some(4..4))
+    );
+    assert_unmarked_effects(&effects.borrow());
+    Ok(())
+}
+
+fn select_all(view: &Entity<GpuiKucView>, cx: &mut gpui::VisualTestContext) {
+    cx.update(|window, app| {
+        view.update(app, |view, view_cx| {
+            view.dispatch_input(
+                ChatUiRuntimeInput::Key(ChatUiRuntimeKey::CommandA),
+                window,
+                view_cx,
+            );
+        });
+    });
+}
+
+fn assert_unmarked_effects(effects: &[ChatUiRuntimeEffect]) {
+    let drafts = effects
+        .iter()
+        .filter_map(|effect| match effect {
+            ChatUiRuntimeEffect::DraftChanged(draft) => Some(draft.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(drafts, ["日本", "日本😀"]);
+    assert!(
+        !effects
+            .iter()
+            .any(|effect| matches!(effect, ChatUiRuntimeEffect::Action(_)))
+    );
+}
+
 fn run_empty_preedit_clear(cx: &mut TestAppContext) -> Result<(), String> {
-    let (view, cx) = view_for("prefix", cx)?;
+    let (view, cx) = view_for("prefix", cx, |_, _| None)?;
     focus_composer(&view, cx)?;
     replace_preedit(&view, cx, Some(6..6), "日本", Some(1..1));
     draw(cx);
@@ -33,7 +101,7 @@ fn run_empty_preedit_clear(cx: &mut TestAppContext) -> Result<(), String> {
 }
 
 fn run_marked_text_adapter(cx: &mut TestAppContext) -> Result<(), String> {
-    let (view, cx) = view_for("abc", cx)?;
+    let (view, cx) = view_for("abc", cx, |_, _| None)?;
     focus_composer(&view, cx)?;
     replace_preedit(&view, cx, Some(0..0), "日本", Some(1..1));
     draw(cx);
@@ -46,7 +114,7 @@ fn run_marked_text_adapter(cx: &mut TestAppContext) -> Result<(), String> {
 }
 
 fn run_empty_draft_adapter(cx: &mut TestAppContext) -> Result<(), String> {
-    let (view, cx) = view_for("", cx)?;
+    let (view, cx) = view_for("", cx, |_, _| None)?;
     focus_composer(&view, cx)?;
     replace_preedit(&view, cx, Some(0..0), "日本", Some(1..1));
     draw(cx);
@@ -56,11 +124,13 @@ fn run_empty_draft_adapter(cx: &mut TestAppContext) -> Result<(), String> {
 fn view_for<'a>(
     draft: &str,
     cx: &'a mut TestAppContext,
+    on_effect: impl FnMut(ChatUiRuntimeEffect, &mut gpui::Context<GpuiKucView>) -> Option<ChatUiSurface>
+    + 'static,
 ) -> Result<(Entity<GpuiKucView>, &'a mut gpui::VisualTestContext), String> {
     let surface = surface(draft);
     let runtime = GpuiKucView::prepare(&surface).map_err(|error| error.to_string())?;
     let (view, cx) = cx.add_window_view(|_, view_cx| {
-        GpuiKucView::from_runtime(runtime, surface, |_, _| None, view_cx)
+        GpuiKucView::from_runtime(runtime, surface, on_effect, view_cx)
     });
     draw(cx);
     Ok((view, cx))

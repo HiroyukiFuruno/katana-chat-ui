@@ -1,5 +1,6 @@
 mod actions;
 mod fixture;
+mod focus_loss;
 mod repeat;
 
 use std::{cell::RefCell, rc::Rc};
@@ -154,3 +155,7 @@ fn assert_drafts(drafts: &Rc<RefCell<Vec<String>>>) -> Result<(), String> {
     }
     Err("Floem IME event did not reach the draft callback".into())
 }
+
+mod boundaries;
+
+mod rejected_action;

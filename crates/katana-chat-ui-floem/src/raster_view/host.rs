@@ -1,10 +1,7 @@
 use floem::{
-    View, ViewId,
-    context::{EventCx, PaintCx},
-    event::{Event, EventPropagation},
+    ViewId,
     reactive::{RwSignal, SignalGet, SignalUpdate},
 };
-use floem_renderer::{Img, Renderer};
 use katana_chat_ui::{
     ChatUiAction, ChatUiSurface,
     kuc::{
@@ -13,14 +10,12 @@ use katana_chat_ui::{
     },
 };
 
-use super::{
-    FloemKucCallbacks,
-    events::{event_input, is_paste},
-    image::image,
-};
+use super::{FloemKucCallbacks, image::image};
 
+mod focus;
 mod ime_trace;
 mod platform;
+mod view;
 
 pub(super) struct RasterChatView<OnAction, OnDraft> {
     id: ViewId,
@@ -46,12 +41,13 @@ where
         scale_factor: f32,
         callbacks: FloemKucCallbacks<OnAction, OnDraft>,
     ) -> Result<Self, ChatUiRuntimeError> {
-        let initial = surface.get_untracked();
+        let runtime = ChatUiRuntime::light(&surface.get_untracked())?;
         let id = ViewId::new();
         id.keyboard_navigable();
+        focus::register(id);
         Ok(Self {
             id,
-            runtime: ChatUiRuntime::light(&initial)?,
+            runtime,
             surface,
             draft,
             scale_factor: if scale_factor > 0.0 {
@@ -139,60 +135,6 @@ where
     fn update_draft(&self, text: String) {
         self.draft.set(text.clone());
         (self.callbacks.on_draft)(text);
-    }
-}
-
-impl<OnAction, OnDraft> View for RasterChatView<OnAction, OnDraft>
-where
-    OnAction: Fn(ChatUiAction) + 'static,
-    OnDraft: Fn(String) + 'static,
-{
-    fn id(&self) -> ViewId {
-        self.id
-    }
-
-    fn event_before_children(&mut self, cx: &mut EventCx, event: &Event) -> EventPropagation {
-        if matches!(event, Event::FocusLost) {
-            floem::action::set_ime_allowed(false);
-        }
-        if let Some(input) = event_input(event, cx.is_active(self.id)) {
-            if matches!(input, ChatUiRuntimeInput::PointerPress { .. }) {
-                self.id.request_active();
-            }
-            if matches!(input, ChatUiRuntimeInput::PointerRelease) {
-                self.id.clear_active();
-            }
-            self.dispatch(input);
-            return EventPropagation::Stop;
-        }
-        if is_paste(event) {
-            self.paste();
-            return EventPropagation::Stop;
-        }
-        EventPropagation::Continue
-    }
-
-    fn paint(&mut self, cx: &mut PaintCx) {
-        match self.refresh() {
-            Ok(true) => {}
-            Ok(false) => return,
-            Err(error) => {
-                self.report_runtime_error(error);
-                return;
-            }
-        }
-        if cx.is_focused(self.id) {
-            self.set_ime_cursor();
-        }
-        if let Some(image) = &self.image {
-            cx.draw_img(
-                Img {
-                    img: image.clone(),
-                    hash: &self.image_hash,
-                },
-                self.id.get_content_rect(),
-            );
-        }
     }
 }
 

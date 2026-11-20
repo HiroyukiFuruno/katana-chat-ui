@@ -1,5 +1,7 @@
 const COMPLETION_PREFIX_LENGTH: usize = 3;
 
+mod boundaries;
+
 use super::{
     OllamaProvider,
     request::OllamaChatRequestBuilder,

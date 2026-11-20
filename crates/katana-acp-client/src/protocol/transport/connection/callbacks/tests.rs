@@ -1,3 +1,5 @@
+#[path = "collision_tests.rs"]
+mod collision;
 #[path = "notification_tests.rs"]
 mod notification;
 

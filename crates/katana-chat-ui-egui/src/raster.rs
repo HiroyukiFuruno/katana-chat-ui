@@ -157,17 +157,17 @@ mod ime_trace_tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     #[test]
-    fn formats_typed_state_record() -> Result<(), &'static str> {
+    fn formats_typed_state_record() {
         let record = ime_state_record(
             "egui-kuc-runtime-frame",
             7,
             UNIX_EPOCH + Duration::from_secs_f64(12.5),
             true,
-        )?;
-        assert!(record.contains("\"seq\":7"));
-        assert!(record.contains("\"observed_at\":12.500000"));
-        assert!(record.ends_with("\"marked\":true}"));
-        Ok(())
+        );
+        assert_eq!(
+            record,
+            Ok(r#"KCU_IME_STATE {"kind":"ime-state","source":"egui-kuc-runtime-frame","seq":7,"observed_at":12.500000,"marked":true}"#.to_string())
+        );
     }
 
     #[test]

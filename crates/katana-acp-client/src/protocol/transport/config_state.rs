@@ -5,6 +5,9 @@ use std::{
 };
 use tokio::sync::mpsc;
 
+#[cfg(test)]
+mod boundary_tests;
+
 #[derive(Clone, Default)]
 pub(crate) struct SessionConfigState {
     ids: Arc<Mutex<BTreeMap<String, BTreeSet<String>>>>,

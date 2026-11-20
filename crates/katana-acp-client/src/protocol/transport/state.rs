@@ -11,6 +11,9 @@ use std::{
 };
 use tokio::sync::oneshot;
 
+#[cfg(test)]
+pub(super) mod boundary_tests;
+
 #[derive(Clone, Default)]
 pub(crate) struct PendingPermissions {
     state: Arc<Mutex<PendingPermissionState>>,
@@ -318,5 +321,10 @@ mod tests {
             } => Ok(context),
             _ => Err("permission request must become a permission event".into()),
         }
+    }
+
+    #[test]
+    fn permission_context_helper_rejects_non_permission_events() {
+        assert!(permission_context(crate::protocol::transport::AcpTransportEvent::Closed).is_err());
     }
 }

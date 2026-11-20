@@ -4,6 +4,9 @@ use agent_client_protocol::schema::v1::{
     SessionConfigSelectOptions,
 };
 
+#[cfg(test)]
+mod boundary_tests;
+
 pub(super) fn project_config_options(options: Vec<SessionConfigOption>) -> Vec<AcpSessionConfig> {
     options.into_iter().map(project_config_option).collect()
 }

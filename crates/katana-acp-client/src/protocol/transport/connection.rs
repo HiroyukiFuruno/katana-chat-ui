@@ -1,5 +1,11 @@
 mod callbacks;
 
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod stdio_tests;
+
 use super::{
     commands,
     config_state::SessionConfigState,

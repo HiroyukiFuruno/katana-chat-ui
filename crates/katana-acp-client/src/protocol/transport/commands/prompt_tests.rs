@@ -209,3 +209,37 @@ fn assert_permission_registered(pending: &super::super::super::state::PendingPer
 fn accepted_prompt_resets_permission_cancellation_but_busy_prompt_does_not() -> TestResult {
     run_async(prompt_resets_permission_cancellation_case())
 }
+
+async fn terminated_connection_rejects_commands_case() -> TestResult {
+    let (transport, _peer) = Channel::duplex();
+    let connection = Client
+        .builder()
+        .connect_with(transport, async move |connection| Ok(connection))
+        .await?;
+    let _ = connection.terminated().await;
+    let pending = super::super::super::state::PendingPermissions::default();
+    let busy = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (events, _received) = prompt_events();
+    let (config_queue, _requests) = prompt_config_queue();
+    let session = prompt_session();
+    let context = prompt_context(
+        &connection,
+        &pending,
+        &session,
+        &busy,
+        &events,
+        &config_queue,
+    );
+    assert!(matches!(
+        super::super::start_prompt(&context, Vec::new()),
+        Err(reason) if !reason.is_empty() && reason != "a prompt is already active"
+    ));
+    assert!(super::super::cancel_turn(&connection, &pending, &session.0).is_err());
+    assert_late_permission_cancelled(&pending);
+    Ok(())
+}
+
+#[test]
+fn terminated_sdk_handle_propagates_command_errors_and_cancels_permissions() -> TestResult {
+    run_async(terminated_connection_rejects_commands_case())
+}

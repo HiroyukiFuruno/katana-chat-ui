@@ -17,6 +17,9 @@ use tokio::task::JoinHandle;
 
 mod config;
 
+#[cfg(test)]
+mod boundary_tests;
+
 use config::{ConfigRequest, config_worker, set_config};
 #[cfg(test)]
 use config::{config_result_events, publish_config_result, validate_config_id};

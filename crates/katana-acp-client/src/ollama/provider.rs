@@ -8,6 +8,9 @@ const DEFAULT_ENDPOINT: &str = "http://localhost:11434";
 const DEFAULT_MODEL: &str = "llama3";
 const REQUEST_TIMEOUT_SECS: u64 = 120;
 
+#[cfg(test)]
+mod tests;
+
 pub struct OllamaProvider {
     client: reqwest::Client,
     pub(crate) endpoint: String,

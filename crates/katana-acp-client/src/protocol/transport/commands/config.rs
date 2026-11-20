@@ -9,6 +9,9 @@ use agent_client_protocol::schema::v1::{
 use agent_client_protocol::{Agent, ConnectionTo};
 use tokio::sync::mpsc;
 
+#[cfg(test)]
+mod boundary_tests;
+
 pub(super) struct ConfigRequest {
     connection: ConnectionTo<Agent>,
     session_id: String,

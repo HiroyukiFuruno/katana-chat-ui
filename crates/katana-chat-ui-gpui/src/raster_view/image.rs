@@ -38,4 +38,23 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn invalid_frame_size_returns_an_actionable_adapter_error() {
+        let result = render_image(&ChatUiRuntimeRgba {
+            width: 2,
+            height: 2,
+            pixels: vec![0],
+        });
+        assert!(matches!(result, Err(super::GpuiKucViewError::InvalidRgba)));
+        let error = result.err().map(|error| error.to_string());
+        assert_eq!(error.as_deref(), Some("invalid KUC RGBA frame"));
+        let runtime = super::GpuiKucViewError::Runtime(
+            katana_chat_ui::kuc::ChatUiRuntimeError::MissingComposerBounds,
+        );
+        assert_eq!(
+            runtime.to_string(),
+            "KUC tree did not produce the composer input bounds"
+        );
+    }
 }

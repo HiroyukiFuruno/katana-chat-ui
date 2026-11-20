@@ -10,6 +10,9 @@ use tokio::sync::mpsc;
 const COMMAND_CAPACITY: usize = 32;
 const EVENT_CAPACITY: usize = 64;
 
+#[cfg(test)]
+mod boundary_tests;
+
 pub struct AcpStdioTransport {
     commands: mpsc::Sender<AcpTransportCommand>,
     events: mpsc::Receiver<AcpTransportEvent>,

@@ -61,3 +61,6 @@ pub trait EguiChatController {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
