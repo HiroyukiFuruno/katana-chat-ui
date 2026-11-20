@@ -13,4 +13,8 @@ path = "src/lib.rs"
 
 [dependencies]
 eframe = "0.37.0"
-katana-chat-ui = { path = "../katana-chat-ui", version = "0.2.2" }
+katana-chat-ui = { path = "../katana-chat-ui", version = "0.2.3" }
+
+[dev-dependencies]
+egui = { version = "0.37.0", default-features = false, features = ["serde"] }
+serde_json = { workspace = true }

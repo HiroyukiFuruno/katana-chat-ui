@@ -1,5 +1,33 @@
 # 依存関係更新の判断記録
 
+## 2026-11-20 Comrak 1.1の実移行評価（互換版0.59.0を維持）
+
+公式最新版Comrak 1.1.0（非yanked、MSRV1.89）を実際にコンパイルし、KCU公開`MarkdownSubset`と`plain_text`を旧0.59.0で採取した16入力と比較した。新しいpayloadを受ける4箇所のAPI修正でコンパイルは可能だが、9入力で利用者が観測する意味が変わった。CRLF/bare CRのfenced code、inline code、HTML本文がLFへ正規化され、task marker、escaped table pipe、entityを含むautolink、不一致strikethroughの解釈も変わる。Comrak私有ASTの型やDebug表現の違いを失敗理由にしたものではない。
+
+patch 0.2.3では既存の公開文書モデル・元コード文字列・コピー元情報を暗黙に変更せず、独自parserや大規模な互換層も追加しないため、今回1.1.0は採用しない。現宣言範囲の最新互換0.59.0を全7lockで保持し、新ASTへ期待値を書き換えず、旧版で得た16入力の公開意味回帰を追加する。新規extensionを有効化せず、将来の移行は改行と4拡張の契約を明示した独立変更で再評価する。
+
+公式の変更根拠: [1.0 RC1](https://github.com/kivikakk/comrak/releases/tag/v1.0.0-rc.1)、[RC2](https://github.com/kivikakk/comrak/releases/tag/v1.0.0-rc.2)、[1.0](https://github.com/kivikakk/comrak/releases/tag/v1.0.0)、[1.1](https://github.com/kivikakk/comrak/releases/tag/v1.1.0)。失敗した候補patch/generated lock、旧公開意味golden、実argv/exitは `tmp/verification/release-resume-20261119/dependency-comrak-adoption-20261120/` に保存する。全体coverage・画像matrix・正式公開の合格はこのfocused検査では主張しない。
+
+## 2026-11-20 追加の最新互換更新
+
+再調査で新たに公開されたserde_with/serde_with_macros 3.25.0を全7 lockへ、zcheapstr 1.3.0を使用するroot・manual-egui・manual-gpui・screenshotの4 lockへ採用した。serde_with由来のJiff 1.x系列も正規registryで解決し、追加8版のchecksum・非yanked・MSRVを公式metadataと照合した。最大MSRVは1.88でworkspaceの1.95以下である。libc・KUC・ACPのpackage全項目は更新前と同一で、既存の互換据置を維持する。
+
+targeted更新11件とlocked metadata 7件、ACPのfocused compileはすべて成功した。全hostの完全品質・100%/未到達0・公開受入は、この更新後の最終sourceで別途確認する。更新前のUI改修cohortで得た98.11%を新lockの合格として流用しない。
+
+全7構成のoutdated再調査はhost-supportだけ既存のACP schema exact競合で失敗し、他6構成は正常終了した。この失敗を「候補なし」と扱わず、3.6/5.4の公開consumer互換性に基づく下記判断を維持する。Actionsはcheckout v7.0.1、upload-artifact v7.0.2、rust-cache v2.9.3、install-action v2.90.6の公式公開を照合し、現在のmajor/tool別rolling参照を維持した。
+
+証跡: `tmp/verification/release-resume-20261119/ui-final-dependency-audit/`、`ui-final-dependency-adoption/`。初回のguard引数不足による失敗も保存し、正規入口での再実行結果と区別している。
+
+## 2026-11-19 KCU 0.2.3の互換更新候補
+
+公開KUC 0.6.1（checksum `36b19032cc2dddae8dd71901a1d196f1a69a8073d43cb899b0deac7cab5b9be5`、MSRV 1.95.0）を全7 lockで選択し、workspaceと独立E2E hostの下限を0.6.1へ揃えた。既存`just update-safe`で直接・推移依存を更新し、公開元source/checksumと最終品質ゲートを照合する。packageと内部依存の次期版は0.2.3であり、公開完了とはまだ扱わない。詳細な全scope差分は`issues/25/dependency-update-evidence.json`に記録する。
+
+ACPの最新互換は3.6.0。最新版5.4.0は具体的な17ファイルの未適用移行案まで評価したが、公開`AcpContentEncoder::encode`と`AcpTransportEvent::SessionUpdate`に露出する上流schema型が1.13から1.19へ変わる。ACP3.6を直接利用するconsumerと新SDKのexact schema要求が競合することを依存解決で確認したため、このpatch版では3.6.0を維持する。majorという理由だけの見送りではなく、公開API・consumer互換性に基づく判断である。候補のcompile・通信合格は主張しない。
+
+Actionsはcheckout@v7、upload-artifact@v7、rust-cache@v2の現行major参照を維持する。共通coverage chainの計測はcargo-llvm-cov 0.9.1を明示固定し、native CIはBuildx 0.39.1・BuildKit 0.35.1・setup-buildx-action 4.4.1（exact commit）を固定する。同builderのdefault-load・driver資源上限・最小read権限を保持する。保存証拠を検証するconsumerの既存stable toolchainと、上記以外のrolling参照は維持する。これらの候補pinや設定を実CI合格とは扱わない。既存のlibc互換pinも維持する。ctext 0.5.0の正規archiveは未修正baseline sourceで、PR61の修正を含まない。zed-xim/GPUIとwinit/Floemの正常公開graphは未成立であり、IME #7/#11を更新済み・解決済みとは扱わない。
+
+証跡は`tmp/verification/release-resume-20261119/`。最終sourceで完全build/test/lint/AST/coverage/画像基準を満たし、通常review/CI/Actions公開と同公開版consumer/app/Storybook受入後に完了を記録する。
+
 ## 2026-10-26 KUC 0.5とACPの候補更新
 
 公開KUC0.5.0（checksum `6c911d99b3a2df380ca3c78d0b4f7aa2ca26f2c27a14f36be684e84719e76154`、MSRV1.95）を全7lockで選択した。ACPは既存lockと直接manifest下限を3.5.0へ一致させ、Claude ACP起動profileとrecorderを公開0.95.0へ揃えた。`ChatUiTree::tree()`が返すKUC型のcrate identity変更に合わせ、公開5crateの次期versionは0.2.0とする。これは未公開候補である。

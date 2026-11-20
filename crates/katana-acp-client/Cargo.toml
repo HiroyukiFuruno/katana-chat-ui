@@ -21,3 +21,6 @@ tracing = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 reqwest = { version = "0.13", features = ["json"] }
+
+[dev-dependencies]
+agent-client-protocol = { version = "3.6.0", default-features = false, features = ["unstable_protocol_v2"] }
