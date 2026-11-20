@@ -8,40 +8,28 @@ use katana_ui_core::render_model::{
 };
 
 mod dropdown;
+mod flow;
+mod geometry;
+mod outer;
 mod overlays;
 mod thread;
 
+use geometry::FrameGeometry as ChatFrameLayout;
+pub(in crate::kuc) use geometry::{FrameGeometry, body_width};
 use overlays::{append_history_overlay, append_permission_overlay};
 use thread::thread;
-
-const HEADER_HEIGHT: u16 = 40;
-const MAX_BODY_WIDTH: u16 = 560;
-
-pub(in crate::kuc) fn composer_input_bounds(
-    width: u32,
-    height: u32,
-    control_count: usize,
-) -> katana_ui_core::render_model::UiRect {
-    let layout = ChatFrameLayout::from_viewport(width, height, control_count);
-    katana_ui_core::render_model::UiRect::new(
-        i32::from(layout.side_margin),
-        i32::from(layout.composer_top()),
-        u32::from(layout.body_width),
-        u32::from(composer::INPUT_HEIGHT),
-    )
-}
 
 pub(super) fn build(
     surface: &ChatUiSurface,
     open_dropdown: Option<&str>,
     viewport: ChatUiTreeViewport<'_>,
 ) -> Result<ChatUiTree, ChatUiActionError> {
-    let layout = ChatFrameLayout::from_viewport(
-        viewport.width,
-        viewport.height,
-        surface.vendor_bar.controls.len(),
-    );
-    let root = frame_root(surface, open_dropdown, viewport, layout)?;
+    let layout = viewport.geometry;
+    let root = if viewport.flow.is_some() {
+        outer::wrap(flow::content(surface, open_dropdown, &viewport)?, &viewport)
+    } else {
+        frame_root(surface, open_dropdown, viewport, layout)?
+    };
     Ok(ChatUiTree {
         source: surface.clone(),
         tree: UiTree::new(root),
@@ -66,8 +54,12 @@ fn frame_root(
         )?);
     }
     root = root.child(composer(surface, open_dropdown, layout)?);
-    root = append_history_overlay(root, surface, &viewport, layout)?;
-    root = dropdown::append(root, surface, open_dropdown, layout)?;
+    if !viewport.show_dropdown || open_dropdown.is_none() {
+        root = append_history_overlay(root, surface, &viewport, layout)?;
+    }
+    if viewport.show_dropdown {
+        root = dropdown::append(root, surface, open_dropdown, &viewport)?;
+    }
     append_permission_overlay(root, surface, viewport, layout)
 }
 
@@ -82,7 +74,15 @@ fn header(
         open_dropdown,
         layout.body_width,
     )
-    .map(|node| positioned(node, "chat.frame.header", layout, 0, HEADER_HEIGHT))
+    .map(|node| {
+        positioned(
+            node,
+            "chat.frame.header",
+            layout,
+            layout.header_top,
+            layout.header_height,
+        )
+    })
 }
 
 fn composer(
@@ -135,44 +135,4 @@ fn positioned(
                 }),
         )
         .child(node)
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct ChatFrameLayout {
-    viewport_width: u16,
-    viewport_height: u16,
-    body_width: u16,
-    side_margin: u16,
-    thread_height: u16,
-    composer_height: u16,
-}
-
-impl ChatFrameLayout {
-    fn from_viewport(width: u32, height: u32, control_count: usize) -> Self {
-        let viewport_width = clamp_dimension(width).max(1);
-        let body_width = viewport_width.min(MAX_BODY_WIDTH);
-        let composer_height = composer::height(control_count, body_width);
-        let minimum_height = HEADER_HEIGHT
-            .saturating_add(composer_height)
-            .saturating_add(1);
-        let viewport_height = clamp_dimension(height).max(minimum_height);
-        let side_margin = viewport_width.saturating_sub(body_width) / 2;
-        let thread_height = viewport_height.saturating_sub(HEADER_HEIGHT + composer_height);
-        Self {
-            viewport_width,
-            viewport_height,
-            body_width,
-            side_margin,
-            thread_height,
-            composer_height,
-        }
-    }
-
-    fn composer_top(self) -> u16 {
-        HEADER_HEIGHT.saturating_add(self.thread_height)
-    }
-}
-
-fn clamp_dimension(value: u32) -> u16 {
-    u16::try_from(value.min(u32::from(u16::MAX))).unwrap_or(u16::MAX)
 }

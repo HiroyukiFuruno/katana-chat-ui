@@ -1,6 +1,5 @@
 use super::{
-    ChatFrameLayout, ChatUiActionError, ChatUiSurface, ChatUiTreeViewport, HEADER_HEIGHT, chrome,
-    node, positioned,
+    ChatFrameLayout, ChatUiActionError, ChatUiSurface, ChatUiTreeViewport, chrome, node, positioned,
 };
 use katana_ui_core::render_model::{
     UiCommonProps, UiDimension, UiEdgeInsets, UiNode, UiNodeKind, UiPosition, UiScrollAreaProps,
@@ -27,7 +26,7 @@ pub(super) fn append_permission_overlay(
         )?,
         "chat.frame.permission",
         layout,
-        HEADER_HEIGHT,
+        layout.thread_top,
         panel_height,
     )))
 }
@@ -62,7 +61,7 @@ fn permission_heights(surface: &ChatUiSurface, layout: ChatFrameLayout) -> (u16,
     let action_height = u16::try_from(action_count)
         .unwrap_or(u16::MAX)
         .saturating_mul(ACTION_ROW_HEIGHT);
-    let available = layout.viewport_height.saturating_sub(HEADER_HEIGHT);
+    let available = layout.viewport_height.saturating_sub(layout.thread_top);
     let panel_height = available.min(action_height.saturating_add(DETAIL_TARGET_HEIGHT));
     let details_height =
         panel_height.saturating_sub(action_height.saturating_add(PANEL_VERTICAL_PADDING));
@@ -86,7 +85,7 @@ fn history_overlay(
                     .height(UiDimension::px(layout.thread_height))
                     .position(UiPosition::Absolute)
                     .margin(UiEdgeInsets {
-                        top: UiDimension::px(HEADER_HEIGHT),
+                        top: UiDimension::px(layout.thread_top),
                         right: UiDimension::px(0),
                         bottom: UiDimension::px(0),
                         left: UiDimension::px(layout.side_margin),

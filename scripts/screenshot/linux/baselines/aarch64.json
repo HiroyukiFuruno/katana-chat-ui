@@ -7,9 +7,9 @@
         "height": 900
       },
       "sha256": {
-        "egui": "e2cd29a6be0e234178be4f7ee06bfc717fc3678e0b34c6edb30ceca09ab4feff",
-        "floem": "e2cd29a6be0e234178be4f7ee06bfc717fc3678e0b34c6edb30ceca09ab4feff",
-        "gpui": "e2cd29a6be0e234178be4f7ee06bfc717fc3678e0b34c6edb30ceca09ab4feff"
+        "egui": "a096406d425dd4d9a7ecf6402673b4055285caba055747e8532d460d2cba7011",
+        "floem": "a096406d425dd4d9a7ecf6402673b4055285caba055747e8532d460d2cba7011",
+        "gpui": "a096406d425dd4d9a7ecf6402673b4055285caba055747e8532d460d2cba7011"
       }
     },
     "standard-chat": {
@@ -18,9 +18,9 @@
         "height": 900
       },
       "sha256": {
-        "egui": "8d3daeea2f8b25b4fbd9ae44a9e060bb49f5605fc56ef7a23007fdaa41313af1",
-        "floem": "8d3daeea2f8b25b4fbd9ae44a9e060bb49f5605fc56ef7a23007fdaa41313af1",
-        "gpui": "8d3daeea2f8b25b4fbd9ae44a9e060bb49f5605fc56ef7a23007fdaa41313af1"
+        "egui": "4147c1888fe64e2db8d6a68dae42c7b965690eaf57e47bc0cb3deaa3e1202a3f",
+        "floem": "4147c1888fe64e2db8d6a68dae42c7b965690eaf57e47bc0cb3deaa3e1202a3f",
+        "gpui": "4147c1888fe64e2db8d6a68dae42c7b965690eaf57e47bc0cb3deaa3e1202a3f"
       }
     },
     "thinking-chat": {
@@ -29,9 +29,9 @@
         "height": 900
       },
       "sha256": {
-        "egui": "2480241c745d896388cc31458d2ca4e262dec4f887f146b9723029806f024577",
-        "floem": "2480241c745d896388cc31458d2ca4e262dec4f887f146b9723029806f024577",
-        "gpui": "2480241c745d896388cc31458d2ca4e262dec4f887f146b9723029806f024577"
+        "egui": "2462ec9dee0ce3ce2add5de103e3cdc43bc8dc41639b3185196e2964975a3fe4",
+        "floem": "2462ec9dee0ce3ce2add5de103e3cdc43bc8dc41639b3185196e2964975a3fe4",
+        "gpui": "2462ec9dee0ce3ce2add5de103e3cdc43bc8dc41639b3185196e2964975a3fe4"
       }
     },
     "narrow-chat": {
@@ -40,9 +40,9 @@
         "height": 900
       },
       "sha256": {
-        "egui": "5141aab6ea3a7cfe77eb04dd98169d44562da18699af85ce6803188312c452e7",
-        "floem": "5141aab6ea3a7cfe77eb04dd98169d44562da18699af85ce6803188312c452e7",
-        "gpui": "5141aab6ea3a7cfe77eb04dd98169d44562da18699af85ce6803188312c452e7"
+        "egui": "663a92dcfe9ea77058a7af928a42db6d9ae9056ebb84c29511400a83928c4441",
+        "floem": "663a92dcfe9ea77058a7af928a42db6d9ae9056ebb84c29511400a83928c4441",
+        "gpui": "663a92dcfe9ea77058a7af928a42db6d9ae9056ebb84c29511400a83928c4441"
       }
     },
     "tall-chat": {
@@ -51,9 +51,9 @@
         "height": 1400
       },
       "sha256": {
-        "egui": "caf37cbee698a72b6f7e690a7e650fa6741ce8ae5ab6240091a171b62d565736",
-        "floem": "caf37cbee698a72b6f7e690a7e650fa6741ce8ae5ab6240091a171b62d565736",
-        "gpui": "caf37cbee698a72b6f7e690a7e650fa6741ce8ae5ab6240091a171b62d565736"
+        "egui": "52cfb944a92e977de3a583f8778d59455e344e728932aae887fbc40c262cf89c",
+        "floem": "52cfb944a92e977de3a583f8778d59455e344e728932aae887fbc40c262cf89c",
+        "gpui": "52cfb944a92e977de3a583f8778d59455e344e728932aae887fbc40c262cf89c"
       }
     }
   }

@@ -175,3 +175,7 @@ fn missing_message_geometry(message_id: &str, component: &str) -> ChatUiRuntimeE
         component: component.to_owned(),
     }
 }
+
+#[cfg(test)]
+#[path = "message_layout/coverage_tests.rs"]
+mod coverage_tests;

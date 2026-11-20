@@ -1,11 +1,15 @@
-use super::{CONTROL_WIDTH, options, selector};
+use super::{dropdown::options, selector};
 use crate::{
     ChatUiAction, ChatUiActionMapper, ChatUiVendorBarSurface, ChatUiVendorControlSurface,
     VendorOption,
 };
 use katana_ui_core::render_model::UiHostActionPlan;
 
+const CONTROL_WIDTH: u16 = 132;
 const MODEL_CONTROL: &str = "chat.composer.control.0";
+
+#[path = "tests/selection.rs"]
+mod selection;
 
 #[test]
 fn model_option_uses_label_with_id_action_payload() -> Result<(), Box<dyn std::error::Error>> {
@@ -26,10 +30,13 @@ fn model_option_uses_label_with_id_action_payload() -> Result<(), Box<dyn std::e
 #[test]
 fn provider_selector_keeps_the_human_label_and_pulldown_affordance()
 -> Result<(), Box<dyn std::error::Error>> {
-    let selector = selector(&vendor_bar(), None)?;
+    let selector = selector(&vendor_bar(), None, CONTROL_WIDTH)?;
+    let trigger = selection::find_node(&selector, "chat.chrome.provider-selector")
+        .ok_or("provider trigger missing")?;
 
-    assert_eq!("Claude Code ▾", selector.props().interaction.value);
-    assert_eq!("Claude Code", selector.props().label);
+    assert_eq!("Claude Code ▾", trigger.props().interaction.value);
+    assert_eq!("Provider ▾", trigger.props().label);
+    assert_eq!("Provider Claude Code", trigger.props().accessibility_label);
     Ok(())
 }
 
@@ -98,4 +105,18 @@ fn selected_vendor_id(plan: &UiHostActionPlan) -> Option<String> {
         Ok(ChatUiAction::SelectVendor { vendor_id }) => Some(vendor_id),
         _ => None,
     }
+}
+#[test]
+fn unknown_dropdowns_and_missing_controls_offer_no_actions()
+-> Result<(), Box<dyn std::error::Error>> {
+    let surface =
+        crate::ChatUiSurface::from_render_model(&crate::ChatSession::new().render_model());
+    for id in [
+        "unknown",
+        "chat.composer.control.invalid",
+        "chat.composer.control.999",
+    ] {
+        assert!(super::dropdown::options(&surface.vendor_bar, id, 100)?.is_empty());
+    }
+    Ok(())
 }

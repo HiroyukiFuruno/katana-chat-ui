@@ -3,7 +3,7 @@ use super::types::{
     ChatUiRuntimeEffect, ChatUiRuntimeError, ChatUiRuntimeFrame, ChatUiRuntimeInput,
     ChatUiRuntimeViewport,
 };
-use crate::{ChatUiHistorySessionSurface, ChatUiSurface};
+use crate::{ChatUiHistorySessionSurface, ChatUiSurface, ChatUiVendorBarSurface};
 use katana_ui_core::facade::UiCoreFacade;
 use katana_ui_core::raster_host::UiTreeCanvasRenderer;
 use katana_ui_core::text_raster::{
@@ -29,6 +29,11 @@ pub struct ChatUiRuntime {
     pub(super) composer: TextSurface,
     pub(super) font: FontToken,
     pub(super) open_dropdown: Option<String>,
+    pub(super) dropdown_scroll_y: u32,
+    pub(super) vendor_bar: ChatUiVendorBarSurface,
+    pub(super) frame_scroll_y: Option<u32>,
+    pub(super) flow_panel: Option<String>,
+    pub(super) reveal_composer: bool,
     pub(super) permission_open: bool,
     pub(super) permission_request_id: Option<u64>,
     pub(super) tree_scroll_y: u32,
@@ -47,11 +52,7 @@ impl ChatUiRuntime {
         let composer_background = packed_color(&theme, "surface", COMPOSER_BACKGROUND_FALLBACK);
         let composer_text = theme_color(&theme, "text", COMPOSER_TEXT_FALLBACK);
         let composer_selection = packed_color(&theme, "selection", COMPOSER_SELECTION_FALLBACK);
-        let facade = UiCoreFacade::new(theme.clone());
-        let font = facade
-            .font("body")
-            .cloned()
-            .ok_or(ChatUiRuntimeError::MissingBodyFont)?;
+        let font = body_font(&theme)?;
         let text_raster_config = PlatformTextRasterConfig::default();
         Ok(Self {
             renderer: chat_renderer(theme, text_raster_config.clone()),
@@ -63,6 +64,11 @@ impl ChatUiRuntime {
             composer: composer::text_surface(surface),
             font,
             open_dropdown: None,
+            dropdown_scroll_y: 0,
+            vendor_bar: surface.vendor_bar.clone(),
+            frame_scroll_y: None,
+            flow_panel: None,
+            reveal_composer: false,
             permission_open: false,
             permission_request_id: None,
             tree_scroll_y: 0,
@@ -77,6 +83,7 @@ impl ChatUiRuntime {
         surface: &ChatUiSurface,
         viewport: ChatUiRuntimeViewport,
     ) -> Result<ChatUiRuntimeFrame, ChatUiRuntimeError> {
+        self.vendor_bar.clone_from(&surface.vendor_bar);
         let _ = self.composer.synchronize_value(&surface.composer.text);
         let request_id = surface
             .vendor_bar
@@ -120,23 +127,31 @@ impl ChatUiRuntime {
     }
 }
 
-fn chat_renderer(theme: ThemeSnapshot, config: PlatformTextRasterConfig) -> UiTreeCanvasRenderer {
+fn chat_renderer(
+    mut theme: ThemeSnapshot,
+    config: PlatformTextRasterConfig,
+) -> UiTreeCanvasRenderer {
+    /* WHY: KUCの文書描画にも、呼び出し元が指定したcode字体のサイズを渡す。 */
+    if theme.font("document-code").is_none()
+        && let Some(font) = theme.font("code").cloned()
+    {
+        theme.fonts.push(FontToken {
+            name: "document-code".to_owned(),
+            ..font
+        });
+    }
     UiTreeCanvasRenderer::with_text_raster_config(theme, config, PlatformTextFaceSelection::System)
         .with_code_text_raster_config(
-            chat_code_text_raster_config(),
+            PlatformTextRasterConfig::default(),
             PlatformTextFaceSelection::CandidateChain,
         )
 }
 
-fn chat_code_text_raster_config() -> PlatformTextRasterConfig {
-    let mut config = PlatformTextRasterConfig::default();
-    config.monospace_candidates = config.proportional_candidates.clone();
-    if cfg!(target_os = "macos") {
-        /* WHY: 本文のSystem経路がLatin文字へ選ぶSF NSをcodeにも使い、既存の描画を維持する。 */
-        config.monospace_candidates =
-            vec![std::path::PathBuf::from("/System/Library/Fonts/SFNS.ttf")];
-    }
-    config
+fn body_font(theme: &ThemeSnapshot) -> Result<FontToken, ChatUiRuntimeError> {
+    UiCoreFacade::new(theme.clone())
+        .font("body")
+        .cloned()
+        .ok_or(ChatUiRuntimeError::MissingBodyFont)
 }
 
 fn background_color(theme: &ThemeSnapshot) -> u32 {
@@ -166,3 +181,7 @@ mod state_geometry_tests;
 #[cfg(test)]
 #[path = "state_wrap_tests.rs"]
 mod state_wrap_tests;
+
+#[cfg(test)]
+#[path = "state_code_tests.rs"]
+mod state_code_tests;

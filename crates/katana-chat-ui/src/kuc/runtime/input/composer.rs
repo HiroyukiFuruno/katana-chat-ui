@@ -110,6 +110,7 @@ pub(super) fn ime_cancel(runtime: &mut ChatUiRuntime, effects: &mut Vec<ChatUiRu
 }
 
 pub(super) fn focus_lost(runtime: &mut ChatUiRuntime, effects: &mut Vec<ChatUiRuntimeEffect>) {
+    ime_cancel(runtime, effects);
     apply(runtime, TextSurfaceAction::SetFocus(false), effects);
 }
 

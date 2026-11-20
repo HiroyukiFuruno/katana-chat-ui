@@ -1,5 +1,9 @@
-use super::{ChatUiRuntime, chat_code_text_raster_config};
+#[path = "state_contract_tests/glyph_bounds.rs"]
+mod glyph_bounds;
+
+use super::ChatUiRuntime;
 use crate::{ChatSession, ChatUiSurface};
+use glyph_bounds::assert_hit_matches_glyphs;
 use katana_ui_core::atom::Text;
 use katana_ui_core::raster_host::{
     Canvas, SelectableTextRun, UiTreeCanvasRenderer, UiTreeHitRect, UiTreeRenderArea,
@@ -14,13 +18,11 @@ const LINK: &str = "https://example.test/bidi-code";
 const SELECTION_COLOR: u32 = 0x00ff00;
 
 #[test]
-fn code_raster_preserves_the_existing_system_face_pixels() -> Result<(), Box<dyn std::error::Error>>
-{
+fn code_raster_uses_the_core_monospace_catalog() -> Result<(), Box<dyn std::error::Error>> {
     let session = ChatSession::new();
     let surface = ChatUiSurface::from_render_model(&session.render_model());
     let runtime = ChatUiRuntime::new(ThemeSnapshot::dark(), &surface)?;
     let text = "fn main() {}";
-    let body: UiNode = Text::new(text).text_role("body").into();
     let code: UiNode = Text::new(text)
         .text_role("body")
         .text_spans(vec![UiTextSpan {
@@ -32,15 +34,18 @@ fn code_raster_preserves_the_existing_system_face_pixels() -> Result<(), Box<dyn
             link_target: String::new(),
         }])
         .into();
-    let mut body_canvas = Canvas::new(WIDTH, HEIGHT, 0);
+    let default_code_renderer = UiTreeCanvasRenderer::with_text_raster_config(
+        ThemeSnapshot::dark(),
+        PlatformTextRasterConfig::default(),
+        PlatformTextFaceSelection::CandidateChain,
+    );
+    let mut default_canvas = Canvas::new(WIDTH, HEIGHT, 0);
     let mut code_canvas = Canvas::new(WIDTH, HEIGHT, 0);
-    runtime
-        .renderer
-        .render(&mut body_canvas, &body, render_area());
+    default_code_renderer.render(&mut default_canvas, &code, render_area());
     runtime
         .renderer
         .render(&mut code_canvas, &code, render_area());
-    assert_eq!(body_canvas.pixels(), code_canvas.pixels());
+    assert_canvases_match(&default_canvas, &code_canvas);
     assert!(!code_canvas.text_runs().is_empty());
     Ok(())
 }
@@ -82,7 +87,7 @@ fn assert_body_renderer_pixels_match(
         PlatformTextFaceSelection::System,
     )
     .with_code_text_raster_config(
-        chat_code_text_raster_config(),
+        PlatformTextRasterConfig::default(),
         PlatformTextFaceSelection::CandidateChain,
     );
     let runtime_canvas = render_body(&runtime.renderer, &body);
@@ -140,7 +145,7 @@ fn assert_separator_contract(
         .iter()
         .find(|run| run.text().contains("xyz"))
         .ok_or("inline-code raster run was not produced")?;
-    assert_hit_matches_run(link_hit.rect, code_run);
+    assert_hit_matches_glyphs(&canvas, link_hit.rect, code_run);
     assert_eq!(
         Some(format!("אבג{separator}xyz")),
         canvas.copy_text_in_selection(Some((0, 0)), Some((code_run.right(), code_run.bottom()))),
@@ -148,7 +153,13 @@ fn assert_separator_contract(
     );
     let selection_bounds = code_run_center_selection(code_run);
     assert_code_selection_copy(&canvas, selection_bounds, separator);
-    assert_selection_pixels_stay_inside_link(&mut canvas, selection_bounds, link_hit.rect)
+    let advance_rect = UiTreeHitRect {
+        x: code_run.x(),
+        y: code_run.y(),
+        width: code_run.width(),
+        height: code_run.height(),
+    };
+    assert_selection_pixels_stay_inside_advance(&mut canvas, selection_bounds, advance_rect)
 }
 
 fn code_run_center_selection(run: &SelectableTextRun) -> ((usize, usize), (usize, usize)) {
@@ -193,18 +204,10 @@ fn bidi_inline_code_node(separator: &str) -> UiNode {
         .into()
 }
 
-fn assert_hit_matches_run(rect: UiTreeHitRect, run: &SelectableTextRun) {
-    assert!(rect.width > 0 && rect.height > 0);
-    assert_eq!(run.x(), rect.x);
-    assert_eq!(run.y(), rect.y);
-    assert!(run.width().abs_diff(rect.width) <= 1);
-    assert!(run.height().abs_diff(rect.height) <= 1);
-}
-
-fn assert_selection_pixels_stay_inside_link(
+fn assert_selection_pixels_stay_inside_advance(
     canvas: &mut Canvas,
     selection_bounds: ((usize, usize), (usize, usize)),
-    link_rect: UiTreeHitRect,
+    advance_rect: UiTreeHitRect,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let before_selection = canvas.pixels().to_vec();
     assert!(canvas.draw_text_selection_highlight(
@@ -212,16 +215,17 @@ fn assert_selection_pixels_stay_inside_link(
         Some(selection_bounds.1),
         SELECTION_COLOR,
     ));
-    let changed_inside_link = changed_pixels_are_inside_link(canvas, &before_selection, link_rect);
+    let changed_inside_advance =
+        changed_pixels_are_inside_advance(canvas, &before_selection, advance_rect);
     assert!(
-        changed_inside_link,
+        changed_inside_advance,
         "selection paint must cover the linked code span"
     );
     Ok(())
 }
 
-fn changed_pixels_are_inside_link(canvas: &Canvas, before: &[u32], rect: UiTreeHitRect) -> bool {
-    let mut changed_inside_link = false;
+fn changed_pixels_are_inside_advance(canvas: &Canvas, before: &[u32], rect: UiTreeHitRect) -> bool {
+    let mut changed_inside_advance = false;
     let mut changed_count = 0;
     for y in 0..canvas.height() {
         for x in 0..canvas.width() {
@@ -231,27 +235,20 @@ fn changed_pixels_are_inside_link(canvas: &Canvas, before: &[u32], rect: UiTreeH
             }
             changed_count += 1;
             assert!(
-                pixel_near_link(x, y, rect),
-                "selection paint escaped link geometry at ({x},{y}); hit={rect:?}"
+                pixel_inside_advance(x, y, rect),
+                "selection paint escaped code advance at ({x},{y}); advance={rect:?}"
             );
-            changed_inside_link |= pixel_inside_link(x, y, rect);
+            changed_inside_advance |= pixel_inside_advance(x, y, rect);
         }
     }
     assert!(
-        changed_count > 0 && changed_inside_link,
-        "selection paint must change at least one pixel inside link geometry; hit={rect:?}"
+        changed_count > 0 && changed_inside_advance,
+        "selection paint must change at least one pixel inside code advance; hit={rect:?}"
     );
-    changed_inside_link
+    changed_inside_advance
 }
 
-fn pixel_near_link(x: usize, y: usize, rect: UiTreeHitRect) -> bool {
-    x.saturating_add(1) >= rect.x
-        && x <= rect.x.saturating_add(rect.width)
-        && y.saturating_add(1) >= rect.y
-        && y <= rect.y.saturating_add(rect.height)
-}
-
-fn pixel_inside_link(x: usize, y: usize, rect: UiTreeHitRect) -> bool {
+fn pixel_inside_advance(x: usize, y: usize, rect: UiTreeHitRect) -> bool {
     x >= rect.x
         && x < rect.x.saturating_add(rect.width)
         && y >= rect.y

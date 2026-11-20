@@ -10,6 +10,9 @@ use katana_ui_core::render_model::{
 use std::collections::HashSet;
 
 const OUTPUT_ID: u64 = 7;
+const VIEWPORT_WIDTH: u32 = 640;
+const VIEWPORT_HEIGHT: u32 = 480;
+const HEADER_HEIGHT: u16 = 44;
 
 #[test]
 fn tree_preserves_surface_and_projects_input_contract() -> Result<(), Box<dyn std::error::Error>> {
@@ -55,22 +58,35 @@ fn tree_disables_control_options_and_keeps_node_ids_unique()
     let tree = ChatUiTreeBuilder::build_for_viewport(
         &surface,
         Some("chat.composer.control.0"),
-        ChatUiTreeViewport {
-            scroll_y: 0,
-            hide_thread: false,
-            history_scroll_y: 0,
-            history_content_height: 0,
-            history_row_heights: &[],
-            permission_scroll_y: 0,
-            permission_content_height: 0,
-            message_heights: &[],
-            width: 640,
-            height: 480,
-        },
+        option_viewport(surface.vendor_bar.controls.len()),
     )?;
     assert_control_option_is_disabled(tree.tree().root())?;
     assert_node_ids_are_unique(tree.tree().root())?;
     Ok(())
+}
+
+fn option_viewport(control_count: usize) -> ChatUiTreeViewport<'static> {
+    ChatUiTreeViewport {
+        flow: None,
+        show_dropdown: true,
+        dropdown_scroll_y: 0,
+        dropdown_content_height: 0,
+        dropdown_row_heights: &[],
+        scroll_y: 0,
+        hide_thread: false,
+        history_scroll_y: 0,
+        history_content_height: 0,
+        history_row_heights: &[],
+        permission_scroll_y: 0,
+        permission_content_height: 0,
+        message_heights: &[],
+        geometry: super::FrameGeometry::from_viewport(
+            VIEWPORT_WIDTH,
+            VIEWPORT_HEIGHT,
+            control_count,
+            HEADER_HEIGHT,
+        ),
+    }
 }
 
 fn assert_input_contract(

@@ -13,6 +13,9 @@ const WINDOW_WIDTH: f32 = 1280.0;
 const WINDOW_HEIGHT: f32 = 900.0;
 const STORYBOOK_ATTACHMENT: &str = "storybook.md";
 
+#[cfg(test)]
+mod coverage_tests;
+
 pub(crate) fn run(args: StorybookArgs) -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -225,12 +228,9 @@ mod tests {
             .messages
             .last()
             .ok_or("Storybook fixture response is missing")?;
-        if !surface.composer.text.is_empty()
-            || latest.role != MessageRole::Assistant
-            || latest.status != MessageStatus::Complete
-        {
-            return Err("Storybook submit contract changed".to_string());
-        }
+        assert!(surface.composer.text.is_empty());
+        assert_eq!(latest.role, MessageRole::Assistant);
+        assert_eq!(latest.status, MessageStatus::Complete);
         Ok(())
     }
 
@@ -238,11 +238,8 @@ mod tests {
     fn vendor_selection_includes_local_katanagent() -> Result<(), String> {
         let mut app = StorybookApp::new(seeded_session()?, false);
         app.select_vendor("katanagent".to_string());
-        if app.surface().vendor_bar.active_vendor_id == "katanagent" {
-            Ok(())
-        } else {
-            Err("KatanAgent is not selectable in Storybook".to_string())
-        }
+        assert_eq!(app.surface().vendor_bar.active_vendor_id, "katanagent");
+        Ok(())
     }
 
     #[test]

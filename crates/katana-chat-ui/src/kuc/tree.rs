@@ -5,7 +5,7 @@ use katana_ui_core::render_model::{
 };
 
 mod frame;
-pub(super) use frame::composer_input_bounds;
+pub(super) use frame::{FrameGeometry, body_width};
 
 const DEFAULT_PERMISSION_PANEL_HEIGHT: u16 = 128;
 const DEFAULT_PERMISSION_DETAILS_HEIGHT: u16 = 54;
@@ -28,7 +28,15 @@ impl ChatUiTree {
 
 pub struct ChatUiTreeBuilder;
 
+#[derive(Clone, Copy)]
+pub(super) struct FlowViewport {
+    pub(super) height: u32,
+    pub(super) content_height: u32,
+    pub(super) scroll_y: u32,
+}
+
 pub(crate) struct ChatUiTreeViewport<'a> {
+    pub(super) flow: Option<FlowViewport>,
     pub(crate) scroll_y: u32,
     pub(crate) hide_thread: bool,
     pub(crate) history_scroll_y: u32,
@@ -37,8 +45,11 @@ pub(crate) struct ChatUiTreeViewport<'a> {
     pub(crate) permission_scroll_y: u32,
     pub(crate) permission_content_height: u32,
     pub(crate) message_heights: &'a [u16],
-    pub(crate) width: u32,
-    pub(crate) height: u32,
+    pub(crate) show_dropdown: bool,
+    pub(crate) dropdown_scroll_y: u32,
+    pub(crate) dropdown_content_height: u32,
+    pub(crate) dropdown_row_heights: &'a [u16],
+    pub(super) geometry: FrameGeometry,
 }
 
 impl ChatUiTreeBuilder {

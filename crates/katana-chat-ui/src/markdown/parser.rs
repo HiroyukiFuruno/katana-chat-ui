@@ -118,3 +118,22 @@ fn table_cells(row: Node<'_>) -> Vec<TextBlock> {
 fn is_header_row(row: Node<'_>) -> bool {
     matches!(row.data.borrow().value, NodeValue::TableRow(true))
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::{ListKind, Options, list_item, ordered_kind};
+    use comrak::{Arena, parse_document};
+
+    #[test]
+    fn non_list_nodes_have_no_list_item_and_use_default_ordered_start() {
+        let arena = Arena::new();
+        let root = parse_document(&arena, "paragraph", &Options::default());
+        assert!(list_item(root).is_none());
+        assert_eq!(ordered_kind(root), ListKind::Ordered { start: 1 });
+        let ordered = parse_document(&arena, "3. first\n4. second", &Options::default());
+        assert!(ordered.children().next().is_some_and(|node| {
+            matches!(node.data.borrow().value, comrak::nodes::NodeValue::List(_))
+                && ordered_kind(node) == ListKind::Ordered { start: 3 }
+        }));
+    }
+}

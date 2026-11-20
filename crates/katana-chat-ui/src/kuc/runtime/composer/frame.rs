@@ -1,12 +1,18 @@
-use super::super::state::{ChatUiRuntime, Rgba, pack_rgb};
+use super::super::state::ChatUiRuntime;
 use super::super::types::{ChatUiRuntimeComposerFrame, ChatUiRuntimeError, ChatUiRuntimeViewport};
 use super::text;
 use katana_ui_core::raster_host::Canvas;
 use katana_ui_core::render_model::UiRect;
-use katana_ui_core::text_surface::TextSurfaceFrameRecord;
+use katana_ui_core::text_surface::TextSurfaceLayout;
 
-const SELECTION_ALPHA: u8 = 96;
-const BACKGROUND_CORNER_RADIUS: usize = 8;
+#[path = "clip.rs"]
+mod clip;
+#[path = "paint.rs"]
+mod paint;
+#[path = "reveal.rs"]
+mod reveal;
+
+pub(in crate::kuc::runtime) use clip::visible_bounds;
 
 pub(in crate::kuc::runtime) fn frame(
     runtime: &mut ChatUiRuntime,
@@ -16,107 +22,43 @@ pub(in crate::kuc::runtime) fn frame(
     placeholder: &str,
     submit_enabled: bool,
 ) -> Result<ChatUiRuntimeComposerFrame, ChatUiRuntimeError> {
-    synchronize_viewport(runtime, bounds);
-    paint_background(canvas, bounds, runtime.composer_background);
-    let layout = text::layout(runtime, bounds, viewport)?;
-    runtime
-        .composer
-        .synchronize_scroll_bounds(layout.content_bounds, bounds);
-    let text_surface = runtime.composer.frame_with_bounds(&layout, bounds, bounds);
-    paint_content(
-        runtime,
+    let layout = measured_layout(runtime, bounds, viewport)?;
+    let visible = clip::visible_bounds(bounds, canvas);
+    let text_surface = runtime.composer.frame_with_bounds(&layout, bounds, visible);
+    clip::paint(
         canvas,
         bounds,
-        viewport,
-        placeholder,
-        &text_surface,
+        runtime.canvas_background,
+        |local, local_bounds| {
+            paint::background(local, local_bounds, runtime.composer_background);
+            paint::content(
+                runtime,
+                local,
+                local_bounds,
+                viewport,
+                placeholder,
+                &text_surface,
+                bounds.y,
+            )
+        },
     )?;
     Ok(ChatUiRuntimeComposerFrame {
-        bounds,
+        bounds: visible,
         layout,
         text_surface,
         submit_enabled,
     })
 }
 
-fn synchronize_viewport(runtime: &mut ChatUiRuntime, bounds: UiRect) {
+fn measured_layout(
+    runtime: &mut ChatUiRuntime,
+    bounds: UiRect,
+    viewport: ChatUiRuntimeViewport,
+) -> Result<TextSurfaceLayout, ChatUiRuntimeError> {
     let _ = runtime
         .composer
         .synchronize_measured_viewport_size(bounds.width, bounds.height);
-}
-
-fn paint_background(canvas: &mut Canvas, bounds: UiRect, color: u32) {
-    canvas.fill_round_rect(
-        rect_x(bounds),
-        rect_y(bounds),
-        bounds.width as usize,
-        bounds.height as usize,
-        BACKGROUND_CORNER_RADIUS,
-        color,
-    );
-}
-
-fn paint_content(
-    runtime: &mut ChatUiRuntime,
-    canvas: &mut Canvas,
-    bounds: UiRect,
-    viewport: ChatUiRuntimeViewport,
-    placeholder: &str,
-    frame: &TextSurfaceFrameRecord,
-) -> Result<(), ChatUiRuntimeError> {
-    paint_selection(canvas, frame, runtime.composer_selection);
-    text::paint(runtime, canvas, bounds, viewport, placeholder)?;
-    paint_preedit_underline(canvas, frame, runtime.composer_text);
-    paint_caret(canvas, frame, runtime.composer_text);
-    Ok(())
-}
-
-fn paint_selection(canvas: &mut Canvas, frame: &TextSurfaceFrameRecord, color: u32) {
-    for rect in &frame.selection.rects {
-        canvas.blend_rect(
-            rect_x(*rect),
-            rect_y(*rect),
-            rect.width as usize,
-            rect.height as usize,
-            color,
-            SELECTION_ALPHA,
-        );
-    }
-}
-
-fn paint_caret(canvas: &mut Canvas, frame: &TextSurfaceFrameRecord, color: Rgba) {
-    let caret = frame
-        .preedit
-        .as_ref()
-        .map_or(frame.selection.caret, |preedit| preedit.caret);
-    canvas.fill_rect(
-        rect_x(caret),
-        rect_y(caret),
-        caret.width.max(1) as usize,
-        caret.height.max(1) as usize,
-        pack_rgb(color),
-    );
-}
-
-fn paint_preedit_underline(canvas: &mut Canvas, frame: &TextSurfaceFrameRecord, color: Rgba) {
-    let Some(preedit) = &frame.preedit else {
-        return;
-    };
-    for rect in &preedit.rects {
-        canvas.fill_rect(
-            rect_x(*rect),
-            rect_y(*rect).saturating_add(rect.height.saturating_sub(1) as usize),
-            rect.width.max(1) as usize,
-            1,
-            pack_rgb(color),
-        );
-    }
-}
-
-fn rect_x(rect: UiRect) -> usize {
-    usize::try_from(rect.x).unwrap_or(0)
-}
-
-fn rect_y(rect: UiRect) -> usize {
-    usize::try_from(rect.y).unwrap_or(0)
+    let layout = text::layout(runtime, bounds, viewport)?;
+    reveal::synchronize_bounds(runtime, &layout, bounds);
+    reveal::follow(runtime, layout, bounds, viewport)
 }

@@ -1,4 +1,5 @@
 mod bounds;
+mod dropdown;
 mod hit;
 mod position;
 
@@ -8,12 +9,9 @@ use super::super::types::{
 };
 use super::composer;
 use super::effects;
-use crate::ChatUiActionMapper;
+use crate::{ChatUiAction, ChatUiActionMapper};
 use katana_ui_core::text_surface::{TextSurfaceAction, TextSurfaceLayoutAction};
 
-const PROVIDER_SELECTOR: &str = "chat.chrome.provider-selector";
-const CONTROL_PREFIX: &str = "chat.composer.control.";
-const CONTROL_OPTION: &str = ".option.";
 const PERMISSION_PREFIX: &str = "chat.permission.";
 
 pub(super) fn dispatch(
@@ -58,11 +56,11 @@ pub(super) fn press(
         return Ok(());
     }
     if bounds::inside_composer(frame, x, y) {
-        close_dropdown(runtime, effects);
+        dropdown::close_dropdown(runtime, effects);
         focus_and_select(runtime, frame, x, y, extend_selection, effects);
         return Ok(());
     }
-    toggle_dropdown(runtime, frame, x, y, effects);
+    dropdown::toggle_dropdown(runtime, frame, x, y, effects);
     Ok(())
 }
 
@@ -87,12 +85,46 @@ fn dispatch_action(
     hit: &katana_ui_core::raster_host::UiTreeHostActionHit,
     effects: &mut Vec<ChatUiRuntimeEffect>,
 ) -> Result<(), ChatUiRuntimeError> {
-    effects.push(ChatUiRuntimeEffect::Action(
-        ChatUiActionMapper::from_host_action(&hit.action)?,
-    ));
+    let action = ChatUiActionMapper::from_host_action(&hit.action)?;
+    if !action_is_current(runtime, &action) {
+        dropdown::close_dropdown(runtime, effects);
+        return Ok(());
+    }
+    effects.push(ChatUiRuntimeEffect::Action(action));
     runtime.open_dropdown = None;
+    runtime.frame_scroll_y = None;
+    runtime.dropdown_scroll_y = 0;
     effects.push(ChatUiRuntimeEffect::Repaint);
     Ok(())
+}
+
+fn action_is_current(runtime: &ChatUiRuntime, action: &ChatUiAction) -> bool {
+    match action {
+        ChatUiAction::SelectVendor { vendor_id } => runtime
+            .vendor_bar
+            .vendor_options
+            .iter()
+            .any(|option| option.id == *vendor_id),
+        ChatUiAction::SelectVendorControl { key, value } => {
+            runtime.vendor_bar.controls.iter().any(|control| {
+                control.key == *key && control.enabled && control.options.contains(value)
+            })
+        }
+        ChatUiAction::RespondPermission {
+            request_id,
+            option_id,
+        } => runtime
+            .vendor_bar
+            .permission_request
+            .as_ref()
+            .is_some_and(|request| {
+                request.request_id == *request_id
+                    && option_id
+                        .as_ref()
+                        .is_none_or(|id| request.options.iter().any(|option| option.id == *id))
+            }),
+        _ => true,
+    }
 }
 
 pub(super) fn drag(
@@ -133,6 +165,7 @@ fn focus_and_select(
     extend_selection: bool,
     effects: &mut Vec<ChatUiRuntimeEffect>,
 ) {
+    runtime.reveal_composer = true;
     composer::apply(runtime, TextSurfaceAction::SetFocus(true), effects);
     effects.push(ChatUiRuntimeEffect::FocusComposer);
     apply_layout(
@@ -157,40 +190,4 @@ fn apply_layout(
         .apply_layout_action(&frame.composer.layout, action);
     effects::collect(&outcome.events, frame.composer.submit_enabled, effects);
     effects::repaint(outcome.handled, effects);
-}
-
-fn toggle_dropdown(
-    runtime: &mut ChatUiRuntime,
-    frame: &ChatUiRuntimeFrame,
-    x: f32,
-    y: f32,
-    effects: &mut Vec<ChatUiRuntimeEffect>,
-) {
-    let Some(node_id) = dropdown_node(frame, x, y) else {
-        close_dropdown(runtime, effects);
-        return;
-    };
-    runtime.open_dropdown =
-        (runtime.open_dropdown.as_deref() != Some(node_id)).then(|| node_id.to_string());
-    effects.push(ChatUiRuntimeEffect::Repaint);
-}
-
-fn close_dropdown(runtime: &mut ChatUiRuntime, effects: &mut Vec<ChatUiRuntimeEffect>) {
-    if runtime.open_dropdown.take().is_some() {
-        effects.push(ChatUiRuntimeEffect::Repaint);
-    }
-}
-
-fn dropdown_node(frame: &ChatUiRuntimeFrame, x: f32, y: f32) -> Option<&str> {
-    frame
-        .node_hits
-        .iter()
-        .filter(|hit| hit.contains_point(x, y))
-        .map(|hit| hit.node_id.as_str())
-        .find(|node_id| is_dropdown(node_id))
-}
-
-fn is_dropdown(node_id: &str) -> bool {
-    node_id == PROVIDER_SELECTOR
-        || (node_id.starts_with(CONTROL_PREFIX) && !node_id.contains(CONTROL_OPTION))
 }

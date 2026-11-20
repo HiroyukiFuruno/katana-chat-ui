@@ -1,19 +1,25 @@
 use super::{ChatUiAction, ChatUiActionError, node};
 use crate::ChatUiOutputSurface;
-use katana_ui_core::render_model::{UiCommonProps, UiDimension, UiNode, UiNodeKind};
+use katana_ui_core::render_model::{UiCommonProps, UiDimension, UiNode, UiNodeKind, UiVariant};
+
+mod content;
+mod parts;
 
 #[cfg(test)]
 mod tests;
 
-const OUTPUT_GAP: u16 = 4;
-const OUTPUT_ACTION_HEIGHT: u16 = 32;
+const OUTPUT_GAP: u16 = 8;
+const OUTPUT_ACTION_HEIGHT: u16 = 44;
 const OUTPUT_ACTION_WIDTH: u16 = 128;
 
 pub(super) fn output_node(
     surface: &ChatUiOutputSurface,
     node_id: &str,
 ) -> Result<UiNode, ChatUiActionError> {
-    let mut output = output_container(node_id).child(output_body(surface, node_id));
+    let mut output = output_container(node_id);
+    for part in content::nodes(&surface.kind, node_id) {
+        output = output.child(part);
+    }
     if let Some(label) = status_label(&surface.status) {
         output = output.child(node::text(
             &label,
@@ -30,14 +36,6 @@ pub(super) fn output_node(
 fn output_container(node_id: &str) -> UiNode {
     node::container(UiNodeKind::Column, "", node_id)
         .common(UiCommonProps::default().gap(UiDimension::px(OUTPUT_GAP)))
-}
-
-fn output_body(surface: &ChatUiOutputSurface, node_id: &str) -> UiNode {
-    node::text(
-        &output_label(surface),
-        &format!("{node_id}.body"),
-        "output-body",
-    )
 }
 
 fn status_label(status: &crate::OutputStatus) -> Option<String> {
@@ -71,38 +69,9 @@ fn action_node(
         button
             .height(UiDimension::px(OUTPUT_ACTION_HEIGHT))
             .width(UiDimension::px(OUTPUT_ACTION_WIDTH))
+            .variant(UiVariant::Outline)
+            .accessibility_label(output_action_label(action.kind))
     })
-}
-
-fn output_label(surface: &ChatUiOutputSurface) -> String {
-    match &surface.kind {
-        crate::ChatOutputKind::Text(value) => value.text.clone(),
-        crate::ChatOutputKind::Code(value) => code_label(value),
-        crate::ChatOutputKind::FileCandidate(value) => {
-            format!("{} {}\n{}", value.path, value.mime_type, value.content)
-        }
-        crate::ChatOutputKind::DiffCandidate(value) => format!(
-            "{}\n{}\n{}\n{}\n{}",
-            value.summary,
-            value.target_path,
-            value.unified_diff,
-            value.original_content,
-            value.updated_content
-        ),
-        crate::ChatOutputKind::ToolResult(value) => {
-            format!("{}: {}", value.tool_name, value.summary)
-        }
-        crate::ChatOutputKind::PermissionRequest(value) => {
-            format!("{}: {}", value.action_label, value.reason)
-        }
-    }
-}
-
-fn code_label(value: &crate::CodeOutput) -> String {
-    match &value.language {
-        Some(language) => format!("{language}\n{}", value.code),
-        None => value.code.clone(),
-    }
 }
 
 fn output_action_label(kind: crate::HostActionKind) -> &'static str {

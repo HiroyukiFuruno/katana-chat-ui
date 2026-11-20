@@ -1,6 +1,9 @@
 pub mod ast;
 pub mod rules;
 
+#[cfg(test)]
+mod unit_tests;
+
 use ignore::WalkBuilder;
 use std::path::{Path, PathBuf};
 

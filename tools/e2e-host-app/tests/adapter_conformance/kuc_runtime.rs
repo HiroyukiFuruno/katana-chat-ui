@@ -29,10 +29,21 @@ fn kuc_frame_places_provider_and_toolbar_before_the_composer() -> Result<(), Str
     assert_header_action(&frame, "NewChat", composer_y)?;
     assert_header_action(&frame, "ToggleHistory", composer_y)?;
     if has_node_fragment(&frame, "debug")
-        || has_node_fragment(&frame, "settings")
+        || has_node_fragment(&frame, "chat.settings.controls")
         || has_node_fragment(&frame, "output-handoff")
     {
         return Err("standard KUC frame exposed a debug or settings surface".into());
+    }
+    assert_settings_trigger_closed(&frame)?;
+    Ok(())
+}
+
+fn assert_settings_trigger_closed(
+    frame: &katana_chat_ui::kuc::ChatUiRuntimeFrame,
+) -> Result<(), String> {
+    let settings = support::node(frame, "chat.composer.settings")?;
+    if settings.kind() != UiNodeKind::Button || settings.props().interaction.open {
+        return Err("KUC settings trigger was missing or initially open".into());
     }
     Ok(())
 }
@@ -112,7 +123,11 @@ fn assert_code_node(node: &katana_ui_core::render_model::UiNode) -> Result<(), S
         .children()
         .first()
         .ok_or("KUC code block has no text")?;
-    if node.kind() != UiNodeKind::Panel || text.props().text.role != "markdown-code-rust" {
+    if node.kind() != UiNodeKind::Panel
+        || text.props().text.role != "code"
+        || text.props().font_role != "code"
+        || text.props().common.accessibility_label != "Code block (rust)"
+    {
         return Err("KUC code fence lost its Markdown structure".into());
     }
     assert_node_text(text, "let x = 1;")?;

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 const STORYBOOK_VIEWPORT: ChatUiRuntimeViewport = ChatUiRuntimeViewport::new(1280, 900, 1.0);
 
 #[test]
-fn one_line_message_keeps_its_existing_row_height() -> Result<(), Box<dyn std::error::Error>> {
+fn one_line_body_uses_measured_role_and_body_height() -> Result<(), Box<dyn std::error::Error>> {
     let mut session = ChatSession::new();
     session.set_provider_configured("Storybook fixture");
     session.draft_mut().set_text("hello");
@@ -26,10 +26,18 @@ fn one_line_message_keeps_its_existing_row_height() -> Result<(), Box<dyn std::e
     for message_id in [1, 2] {
         let row = find_node(frame.tree.root(), &format!("chat.message.{message_id}.row"))
             .ok_or("missing one-line message row")?;
+        let role = hit(&frame.node_hits, &format!("chat.message.{message_id}.role"))
+            .ok_or("missing visible message role")?;
+        let body = hit(
+            &frame.node_hits,
+            &format!("chat.message.{message_id}.body.0"),
+        )
+        .ok_or("missing one-line message body")?;
+        assert!(role.rect.y + role.rect.height <= body.rect.y);
         assert_eq!(
-            44,
+            44.max(role.rect.height + body.rect.height + 12 + 12),
             px(&row.props().common.height)?,
-            "one-line message rows must not grow from counting card padding twice"
+            "role and body add their measured heights; card padding is counted once"
         );
     }
     Ok(())
@@ -93,33 +101,54 @@ fn narrow_japanese_and_multiple_markdown_headings_fit_their_rows()
 }
 
 #[test]
-fn measured_multiline_content_remains_reachable_at_thread_scroll_max()
+fn measured_multiline_content_remains_reachable_at_conversation_scroll_max()
 -> Result<(), Box<dyn std::error::Error>> {
     let surface = narrow_japanese_markdown_surface()?;
     let mut runtime = ChatUiRuntime::light(&surface)?;
     let viewport = ChatUiRuntimeViewport::new(240, 320, 1.0);
     let before = runtime.render(&surface, viewport)?;
-    let thread = find_node(before.tree.root(), "chat.thread").ok_or("missing thread")?;
-    assert!(thread.props().scroll_area.content_height > thread.props().scroll_area.viewport_height);
+    let scroll_id = if find_node(before.tree.root(), "chat.frame.scroll").is_some() {
+        "chat.frame.scroll"
+    } else {
+        "chat.thread"
+    };
+    let scroll = find_node(before.tree.root(), scroll_id).ok_or("missing conversation scroll")?;
+    assert!(scroll.props().scroll_area.content_height > scroll.props().scroll_area.viewport_height);
 
-    dispatch_scroll_to_end(&mut runtime, &before, 8.0, 40.0)?;
+    let (x, y) = conversation_scroll_point(&before, scroll_id)?;
+    dispatch_scroll_to_end(&mut runtime, &before, x, y)?;
     let after = runtime.render(&surface, viewport)?;
-    let thread = find_node(after.tree.root(), "chat.thread").ok_or("missing scrolled thread")?;
-    let maximum = thread
+    let scroll = find_node(after.tree.root(), scroll_id).ok_or("missing scrolled conversation")?;
+    let maximum = scroll
         .props()
         .scroll_area
         .content_height
-        .saturating_sub(thread.props().scroll_area.viewport_height);
+        .saturating_sub(scroll.props().scroll_area.viewport_height);
 
     assert_eq!(
         maximum,
-        thread.props().scroll_area.offset_y,
+        scroll.props().scroll_area.offset_y,
         "runtime tree offset is {} and composer begins at {}",
         runtime.tree_scroll_y,
         after.composer.bounds.y
     );
     assert_last_message_text_is_visible(&runtime, &after, 2)?;
     Ok(())
+}
+
+fn conversation_scroll_point(
+    frame: &ChatUiRuntimeFrame,
+    scroll_id: &str,
+) -> Result<(f32, f32), Box<dyn std::error::Error>> {
+    if scroll_id == "chat.frame.scroll" {
+        return Ok((0.5, frame.viewport.height as f32 / 2.0));
+    }
+    let thread = find_node(frame.tree.root(), "chat.frame.thread")
+        .ok_or("missing actual conversation viewport")?;
+    Ok((
+        (px(&thread.props().common.margin.left)? + px(&thread.props().common.width)? / 2) as f32,
+        (px(&thread.props().common.margin.top)? + px(&thread.props().common.height)? / 2) as f32,
+    ))
 }
 
 #[test]
@@ -658,7 +687,10 @@ fn assert_history_viewport_is_bounded(
     frame: &ChatUiRuntimeFrame,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let viewport = history_scroll_rect(frame)?;
-    assert_eq!(40, viewport.y);
+    let header =
+        find_node(frame.tree.root(), "chat.frame.header").ok_or("missing measured header frame")?;
+    let header_bottom = px(&header.props().common.margin.top)? + px(&header.props().common.height)?;
+    assert_eq!(i32::try_from(header_bottom + 16)?, viewport.y);
     assert!(viewport.y.saturating_add_unsigned(viewport.height) <= frame.composer.bounds.y);
     let history_toggle = frame
         .action_hits

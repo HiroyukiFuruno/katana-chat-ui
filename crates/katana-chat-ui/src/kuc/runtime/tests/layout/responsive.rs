@@ -30,22 +30,9 @@ fn responsive_composer_keeps_controls_and_primary_actions_reachable()
         let mut runtime = ChatUiRuntime::light(&surface)?;
         let viewport = ChatUiRuntimeViewport::new(width, VIEWPORT_HEIGHT, 1.0);
         let frame = runtime.render(&surface, viewport)?;
-        assert_controls(&frame, width)?;
         assert_primary_actions(&frame, width)?;
-    }
-    Ok(())
-}
-
-fn assert_controls(
-    frame: &ChatUiRuntimeFrame,
-    width: u32,
-) -> Result<(), Box<dyn std::error::Error>> {
-    for id in [
-        "chat.composer.control.0",
-        "chat.composer.control.1",
-        "chat.composer.control.2",
-    ] {
-        assert_within(node_hit(frame, id)?, width)?;
+        assert_eq!(3, surface.vendor_bar.controls.len());
+        super::settings_geometry::assert_reachable_controls(&mut runtime, &surface, viewport)?;
     }
     Ok(())
 }
@@ -59,7 +46,9 @@ fn assert_primary_actions(
     let send = action_hit(frame, "Submit")?;
     assert_within(usage, width)?;
     assert_within_action(send, width)?;
-    assert!(usage.rect.x.saturating_add(usage.rect.width) <= send.rect.x);
+    assert!(usage.rect.y.saturating_add(usage.rect.height) <= send.rect.y);
+    assert!(usage.rect.y + usage.rect.height <= frame.viewport.height as usize);
+    assert_eq!(44, send.rect.height);
     Ok(())
 }
 

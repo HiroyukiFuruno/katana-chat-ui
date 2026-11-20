@@ -92,10 +92,12 @@ mod tests {
 
         assert_eq!(config.provider_id, "katanagent");
         assert_ne!(config.provider_id, "ollama");
-        assert!(matches!(config.runtime, ChatAgentRuntime::AcpProcess(_)));
-        if let ChatAgentRuntime::AcpProcess(runtime) = config.runtime {
-            assert_eq!(runtime.command, "katanagent");
-            assert!(runtime.args.iter().any(|it| it == "ollama"));
-        }
+        assert_eq!(
+            config.runtime,
+            ChatAgentRuntime::AcpProcess(ChatAgentProcessRuntime::new(
+                "katanagent",
+                vec!["--runtime".to_string(), "ollama".to_string()],
+            ))
+        );
     }
 }

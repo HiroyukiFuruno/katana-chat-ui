@@ -1,23 +1,27 @@
 use super::super::content;
-use super::super::tree::ChatUiTreeViewport;
+use super::super::tree::{ChatUiTreeViewport, FrameGeometry};
 use super::composer;
 use super::state::ChatUiRuntime;
 use super::types::{
     ChatUiRuntimeError, ChatUiRuntimeFrame, ChatUiRuntimeRgba, ChatUiRuntimeViewport,
 };
-use super::usage;
 use crate::{ChatUiSurface, ChatUiTreeBuilder};
 use katana_ui_core::raster_host::{Canvas, UiTreeHostActionHit, UiTreeNodeHit, UiTreeRenderArea};
 use katana_ui_core::render_model::{UiRect, UiTree};
 
+mod flow;
 mod history;
+mod input_bounds;
 mod layout;
 mod message_layout;
+mod selection;
 
+use input_bounds::{composer_bounds, normal_input};
 use layout::{build_tree, tree_layout};
 
-const COMPOSER_NODE_ID: &str = "chat.composer.input";
 struct TreeRaster {
+    composer_bounds: UiRect,
+    input_hit: Option<UiTreeNodeHit>,
     tree: UiTree,
     canvas: Canvas,
     action_hits: Vec<UiTreeHostActionHit>,
@@ -25,6 +29,9 @@ struct TreeRaster {
 }
 
 struct TreeLayout {
+    flow: Option<flow::FlowLayout>,
+    geometry: FrameGeometry,
+    selection: selection::SelectionLayout,
     history_content_height: u32,
     history_row_heights: Vec<u16>,
     permission_content_height: u32,
@@ -32,6 +39,7 @@ struct TreeLayout {
 }
 
 struct TreeBuildState<'a> {
+    show_dropdown: bool,
     scroll_y: u32,
     message_heights: &'a [u16],
     history_row_heights: &'a [u16],
@@ -43,23 +51,21 @@ pub(super) fn frame(
     surface: &ChatUiSurface,
     viewport: ChatUiRuntimeViewport,
 ) -> Result<ChatUiRuntimeFrame, ChatUiRuntimeError> {
+    let frame = frame_once(runtime, surface, viewport)?;
+    if flow::reveal_caret(runtime, &frame) {
+        frame_once(runtime, surface, viewport)
+    } else {
+        Ok(frame)
+    }
+}
+
+fn frame_once(
+    runtime: &mut ChatUiRuntime,
+    surface: &ChatUiSurface,
+    viewport: ChatUiRuntimeViewport,
+) -> Result<ChatUiRuntimeFrame, ChatUiRuntimeError> {
     let mut raster = tree_raster(runtime, surface, viewport)?;
-    usage::paint(
-        &mut raster.canvas,
-        &raster.node_hits,
-        surface.usage.context_percentage,
-    );
-    let bounds = composer_bounds(&mut raster.node_hits, surface, viewport)?;
-    let composer = composer::frame(
-        runtime,
-        &mut raster.canvas,
-        bounds,
-        viewport,
-        &surface.composer.placeholder,
-        surface.composer.send_available
-            && surface.composer.send_enabled
-            && !surface.composer.stop_enabled,
-    )?;
+    let composer = paint_composer(runtime, surface, viewport, &mut raster)?;
     Ok(ChatUiRuntimeFrame {
         rgba: rgba(&raster.canvas),
         tree: raster.tree,
@@ -68,6 +74,30 @@ pub(super) fn frame(
         action_hits: raster.action_hits,
         node_hits: raster.node_hits,
     })
+}
+
+fn paint_composer(
+    runtime: &mut ChatUiRuntime,
+    surface: &ChatUiSurface,
+    viewport: ChatUiRuntimeViewport,
+    raster: &mut TreeRaster,
+) -> Result<super::types::ChatUiRuntimeComposerFrame, ChatUiRuntimeError> {
+    let bounds = composer_bounds(
+        &mut raster.node_hits,
+        raster.composer_bounds,
+        &raster.canvas,
+        raster.input_hit.take(),
+    )?;
+    composer::frame(
+        runtime,
+        &mut raster.canvas,
+        bounds,
+        viewport,
+        &surface.composer.placeholder,
+        surface.composer.send_available
+            && surface.composer.send_enabled
+            && !surface.composer.stop_enabled,
+    )
 }
 
 fn tree_raster(
@@ -82,33 +112,52 @@ fn tree_raster(
         viewport,
         &layout,
         TreeBuildState {
+            show_dropdown: true,
             scroll_y: runtime.tree_scroll_y,
             message_heights: &layout.message_heights,
             history_row_heights: &layout.history_row_heights,
-            hide_thread: surface.history_panel.visible,
+            hide_thread: surface.history_panel.visible || runtime.open_dropdown.is_some(),
         },
     )?;
+    let (bounds, input_hit) = if let Some(flow) = layout.flow {
+        (flow.composer_bounds(), flow.input_hit)
+    } else {
+        normal_input(runtime, tree.tree(), viewport, layout.geometry)?
+    };
+    Ok(rasterize(
+        runtime,
+        viewport,
+        tree.tree().clone(),
+        bounds,
+        input_hit,
+    ))
+}
+
+fn rasterize(
+    runtime: &ChatUiRuntime,
+    viewport: ChatUiRuntimeViewport,
+    tree: UiTree,
+    composer_bounds: UiRect,
+    input_hit: Option<UiTreeNodeHit>,
+) -> TreeRaster {
     let area = render_area(runtime, viewport);
     let mut canvas = canvas(runtime, viewport);
-    runtime
-        .renderer
-        .render(&mut canvas, tree.tree().root(), area);
+    runtime.renderer.render(&mut canvas, tree.root(), area);
     let (action_hits, node_hits) = runtime
         .renderer
-        .viewport_interaction_hit_rects(tree.tree().root(), area);
-    Ok(TreeRaster {
-        tree: tree.tree().clone(),
+        .viewport_interaction_hit_rects(tree.root(), area);
+    TreeRaster {
+        composer_bounds,
+        input_hit,
+        tree,
         canvas,
         action_hits,
         node_hits,
-    })
+    }
 }
 
 fn surface_width(width: u32) -> u16 {
-    const MAX_BODY_WIDTH: u16 = 560;
-    u16::try_from(width.min(u32::from(MAX_BODY_WIDTH)))
-        .unwrap_or(MAX_BODY_WIDTH)
-        .max(1)
+    super::super::tree::body_width(width)
 }
 
 fn render_area(_runtime: &ChatUiRuntime, viewport: ChatUiRuntimeViewport) -> UiTreeRenderArea {
@@ -128,28 +177,6 @@ fn canvas(runtime: &ChatUiRuntime, viewport: ChatUiRuntimeViewport) -> Canvas {
         viewport.scale_factor,
         runtime.canvas_background,
     )
-}
-
-fn composer_bounds(
-    hits: &mut [katana_ui_core::raster_host::UiTreeNodeHit],
-    surface: &ChatUiSurface,
-    viewport: ChatUiRuntimeViewport,
-) -> Result<UiRect, ChatUiRuntimeError> {
-    let hit = hits
-        .iter_mut()
-        .find(|hit| hit.node_id.as_str() == COMPOSER_NODE_ID)
-        .ok_or(ChatUiRuntimeError::MissingComposerBounds)?;
-    let bounds = super::super::tree::composer_input_bounds(
-        viewport.width,
-        viewport.height,
-        surface.vendor_bar.controls.len(),
-    );
-    /* WHY: KUCの汎用TextArea寸法ではなく、上書き描画するTextSurfaceと同じ領域で入力を判定する。 */
-    hit.rect.x = usize::try_from(bounds.x).unwrap_or(0);
-    hit.rect.y = usize::try_from(bounds.y).unwrap_or(0);
-    hit.rect.width = bounds.width as usize;
-    hit.rect.height = bounds.height as usize;
-    Ok(bounds)
 }
 
 fn rgba(canvas: &Canvas) -> ChatUiRuntimeRgba {

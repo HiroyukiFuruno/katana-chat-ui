@@ -1,11 +1,18 @@
 use super::{ChatUiActionError, node};
-use crate::{Attachment, ChatUiMessageSurface};
+use crate::ChatUiMessageSurface;
 use katana_ui_core::render_model::{
     UiCommonProps, UiDimension, UiDisplay, UiEdgeInsets, UiJustifyContent, UiLayoutAxis, UiNode,
     UiNodeKind, UiOverflow,
 };
 
 mod frame;
+mod metadata;
+mod presentation;
+
+#[cfg(test)]
+mod tests;
+
+use presentation::{message_activity, message_attachments, message_thinking};
 
 const MESSAGE_CHILD_INDENT: u16 = 16;
 const MESSAGE_VERTICAL_PADDING: u16 = 12;
@@ -49,32 +56,25 @@ pub(super) fn message(surface: &ChatUiMessageSurface) -> Result<UiNode, ChatUiAc
 
 fn message_for_width(
     surface: &ChatUiMessageSurface,
-    _body_width: u16,
+    body_width: u16,
 ) -> Result<UiNode, ChatUiActionError> {
     let node_id = format!("chat.message.{}", surface.id);
-    let message = message_base(surface, &node_id);
-    let message = message_body(message, surface, &node_id);
+    let message = message_base(surface, &node_id, body_width);
+    let message = message_body(message, surface, &node_id, body_width);
     let message = message_activity(message, surface, &node_id);
     let message = message_thinking(message, surface, &node_id);
     let message = message_attachments(message, surface, &node_id);
     message_outputs(message, surface)
 }
 
-fn message_base(surface: &ChatUiMessageSurface, node_id: &str) -> UiNode {
+fn message_base(surface: &ChatUiMessageSurface, node_id: &str, width: u16) -> UiNode {
     let common = UiCommonProps::default()
         .padding(message_padding())
         .child_indent(MESSAGE_CHILD_INDENT);
     let message = node::container(UiNodeKind::Card, "", node_id)
-        .accessibility_label(&surface.role_label)
-        .common(common);
-    if surface.status_label.trim().is_empty() {
-        return message;
-    }
-    message.child(node::text(
-        &surface.status_label,
-        &format!("{node_id}.status"),
-        "message-status",
-    ))
+        .common(common)
+        .accessibility_label(&surface.role_label);
+    metadata::append(message, surface, node_id, width)
 }
 
 fn message_padding() -> UiEdgeInsets {
@@ -86,61 +86,22 @@ fn message_padding() -> UiEdgeInsets {
     }
 }
 
-fn message_body(mut message: UiNode, surface: &ChatUiMessageSurface, node_id: &str) -> UiNode {
-    for block in super::markdown::markdown_nodes(&surface.blocks, &format!("{node_id}.body")) {
-        message = message.child(block.hit_outset_left(MESSAGE_CHILD_INDENT));
-    }
-    message
-}
-
-fn message_activity(message: UiNode, surface: &ChatUiMessageSurface, node_id: &str) -> UiNode {
-    if !surface.body.trim().is_empty() {
-        return message;
-    }
-    if let Some(activity) = &surface.activity {
-        return message.child(node::text(
-            &activity.label,
-            &format!("{node_id}.activity"),
-            "message-activity",
-        ));
-    }
-    message
-}
-
-fn message_thinking(mut message: UiNode, surface: &ChatUiMessageSurface, node_id: &str) -> UiNode {
-    if let Some(thinking) = &surface.thinking {
-        message = message.child(
-            node::text(
-                &thinking.label,
-                &format!("{node_id}.thinking"),
-                "message-thinking",
-            )
-            .style_class(thinking_style_class(thinking)),
-        );
-        if thinking.expanded {
-            message = message.child(node::text(
-                &thinking.entries.join("\n"),
-                &format!("{node_id}.thinking.entries"),
-                "message-thinking-entries",
-            ));
-        }
-    }
-    message
-}
-
-fn message_attachments(
-    mut message: UiNode,
+fn message_body(
+    message: UiNode,
     surface: &ChatUiMessageSurface,
     node_id: &str,
+    body_width: u16,
 ) -> UiNode {
-    for (index, attachment) in surface.attachments.iter().enumerate() {
-        message = message.child(node::text(
-            &attachment_label(attachment),
-            &format!("{node_id}.attachment.{index}"),
-            "message-attachment",
-        ));
+    let blocks = super::markdown::markdown_nodes(&surface.blocks, &format!("{node_id}.body"));
+    if blocks.is_empty() {
+        return message;
     }
-    message
+    let mut body = node::container(UiNodeKind::Column, "", &format!("{node_id}.body-scope"))
+        .width(metadata::content_width(body_width));
+    for block in blocks {
+        body = body.child(block.hit_outset_left(MESSAGE_CHILD_INDENT));
+    }
+    message.child(body)
 }
 
 fn message_outputs(
@@ -156,32 +117,9 @@ fn message_outputs(
     Ok(message)
 }
 
-fn thinking_style_class(surface: &crate::ChatUiThinkingSurface) -> &'static str {
-    if surface.completed {
-        "message-thinking-completed"
-    } else {
-        "message-thinking-streaming"
-    }
-}
-
 fn message_justify_content(surface: &ChatUiMessageSurface) -> UiJustifyContent {
     match surface.alignment {
         crate::ChatUiMessageAlignment::Leading => UiJustifyContent::Start,
         crate::ChatUiMessageAlignment::Trailing => UiJustifyContent::End,
-    }
-}
-
-fn attachment_label(attachment: &Attachment) -> String {
-    match attachment {
-        Attachment::Text(value) => format!("{}\n{}", value.label, value.text),
-        Attachment::FileResource(value) => format!(
-            "{} ({}, {} bytes)\n{}",
-            value.uri, value.mime_type, value.size_bytes, value.text
-        ),
-        Attachment::ImageResource(value) => format!(
-            "{} ({} bytes)\n{}",
-            value.mime_type, value.size_bytes, value.data_ref
-        ),
-        Attachment::Unsupported(value) => format!("{}: {}", value.label, value.reason),
     }
 }

@@ -44,6 +44,14 @@ mod tests {
     use super::{LINUX_DISPLAY_ERROR, NON_LINUX_ERROR, rejection_reason};
 
     #[test]
+    fn interactive_validation_does_not_require_or_create_a_native_display() {
+        assert!(super::validate(false).is_ok());
+        if !cfg!(target_os = "linux") {
+            assert!(super::validate(true).is_err());
+        }
+    }
+
+    #[test]
     fn interactive_storybook_is_not_restricted_by_smoke_environment() {
         assert_eq!(
             rejection_reason(false, "macos", None, None, Some("wayland-0")),

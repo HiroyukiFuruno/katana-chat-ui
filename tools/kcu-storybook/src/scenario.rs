@@ -79,6 +79,20 @@ mod tests {
     use katana_chat_ui::ChatUiSurface;
 
     #[test]
+    fn invalid_vendor_state_is_rejected_and_known_provider_labels_are_exact() {
+        assert!(vendor_state("unsupported").is_err());
+        for (vendor, label) in [
+            ("codex-cli", "Codex CLI"),
+            ("claude-code", "Claude Code"),
+            ("github-copilot", "GitHub Copilot"),
+            ("katanagent", "KatanAgent"),
+        ] {
+            assert_eq!(super::provider_label(vendor), Ok(label));
+        }
+        assert!(super::provider_label("unsupported").is_err());
+    }
+
+    #[test]
     fn fixture_uses_all_required_multi_vendor_options() -> Result<(), String> {
         let surface = ChatUiSurface::from_render_model(&seeded_session()?.render_model());
         let ids: Vec<_> = surface

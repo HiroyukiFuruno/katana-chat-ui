@@ -52,13 +52,11 @@ mod tests {
     }
 
     #[test]
-    fn json_options_accept_debug_flag() -> Result<(), serde_json::Error> {
-        let config: ChatUiConfig = serde_json::from_str(
+    fn json_options_accept_debug_flag() {
+        let config = serde_json::from_str::<ChatUiConfig>(
             r#"{"settings_path":"/tmp/kcu-settings.json","options":{"debug":true}}"#,
-        )?;
-
-        assert!(config.options.debug);
-        Ok(())
+        );
+        assert!(matches!(config, Ok(config) if config.options.debug));
     }
 
     #[test]

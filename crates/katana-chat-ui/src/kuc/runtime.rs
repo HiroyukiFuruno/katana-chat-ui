@@ -3,7 +3,6 @@ mod input;
 mod render;
 mod state;
 mod types;
-mod usage;
 
 pub use state::ChatUiRuntime;
 pub use types::{

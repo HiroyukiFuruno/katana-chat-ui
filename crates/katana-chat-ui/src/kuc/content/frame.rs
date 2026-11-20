@@ -1,4 +1,6 @@
-use super::{ChatUiActionError, ChatUiMessageSurface, message_for_width, node};
+use super::{
+    ChatUiActionError, ChatUiMessageSurface, MESSAGE_CHILD_INDENT, message_for_width, node,
+};
 use katana_ui_core::render_model::{
     UiCommonProps, UiDimension, UiEdgeInsets, UiNode, UiNodeKind, UiPosition,
 };
@@ -9,7 +11,9 @@ const CARD_HORIZONTAL_PADDING: u16 = 32;
 const MESSAGE_LINE_HEIGHT: u16 = 20;
 const MESSAGE_VERTICAL_PADDING: u16 = 24;
 const MIN_MESSAGE_HEIGHT: u16 = 44;
-const ESTIMATED_WRAP_CHARACTER_WIDTH: u16 = 8;
+mod lines;
+
+use lines::{status_line_count, thinking_line_count, visible_body_lines, wrapped_line_count};
 
 pub(in crate::kuc) fn thread_for_width(
     messages: &[ChatUiMessageSurface],
@@ -67,8 +71,8 @@ fn message_row(
     height: u16,
 ) -> Result<UiNode, ChatUiActionError> {
     let row_id = format!("chat.message.{}.row", surface.id);
-    let card = message_for_width(surface, body_width)?
-        .width(UiDimension::px(message_width(surface, body_width)));
+    let card_width = message_width(surface, body_width);
+    let card = message_for_width(surface, card_width)?.width(UiDimension::px(card_width));
     let row = row(&row_id, body_width, height);
     if surface.alignment == crate::ChatUiMessageAlignment::Trailing {
         return Ok(row.child(trailing_card(card)));
@@ -143,7 +147,11 @@ fn content_width(content: &str, body_width: u16) -> u16 {
 
 fn message_height(surface: &ChatUiMessageSurface, body_width: u16) -> u16 {
     let width = message_width(surface, body_width);
-    let lines = wrapped_line_count(&surface.body, width)
+    let lines = visible_body_lines(surface, width)
+        .saturating_add(wrapped_line_count(
+            &surface.role_label,
+            width.saturating_sub(MESSAGE_CHILD_INDENT).max(1),
+        ))
         .saturating_add(status_line_count(surface))
         .saturating_add(thinking_line_count(surface, width));
     let lines = u16::try_from(lines).unwrap_or(u16::MAX);
@@ -153,37 +161,6 @@ fn message_height(surface: &ChatUiMessageSurface, body_width: u16) -> u16 {
         .max(MIN_MESSAGE_HEIGHT)
 }
 
-fn thinking_line_count(surface: &ChatUiMessageSurface, width: u16) -> usize {
-    let Some(thinking) = &surface.thinking else {
-        return 0;
-    };
-    let label_lines = wrapped_line_count(&thinking.label, width);
-    if !thinking.expanded {
-        return label_lines;
-    }
-    thinking.entries.iter().fold(label_lines, |lines, entry| {
-        lines.saturating_add(wrapped_line_count(entry, width))
-    })
-}
-
-fn wrapped_line_count(content: &str, width: u16) -> usize {
-    let characters_per_line = usize::from(width / ESTIMATED_WRAP_CHARACTER_WIDTH).max(1);
-    content
-        .lines()
-        .fold(0_usize, |count, line| {
-            let characters = line.chars().count().max(1);
-            count.saturating_add(
-                characters
-                    .saturating_add(characters_per_line.saturating_sub(1))
-                    .saturating_div(characters_per_line),
-            )
-        })
-        .max(1)
-}
-
-fn status_line_count(surface: &ChatUiMessageSurface) -> usize {
-    if surface.status_label.trim().is_empty() {
-        return 0;
-    }
-    surface.status_label.lines().count().max(1)
-}
+#[cfg(test)]
+#[path = "frame_tests.rs"]
+mod coverage_tests;

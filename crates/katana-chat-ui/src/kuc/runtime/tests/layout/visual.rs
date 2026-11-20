@@ -5,17 +5,17 @@ use katana_ui_core::raster_host::UiTreeHitRect;
 use katana_ui_core::render_model::{UiDimension, UiNode};
 
 #[test]
-fn composer_controls_share_a_bottom_edge() -> Result<(), Box<dyn std::error::Error>> {
+fn settings_controls_keep_consistent_touch_targets() -> Result<(), Box<dyn std::error::Error>> {
     let surface = responsive_surface();
     let mut runtime = ChatUiRuntime::light(&surface)?;
-    let frame = runtime.render(&surface, VIEWPORT)?;
-    let model = node_hit(&frame, "chat.composer.control.0")?;
-    let thinking = node_hit(&frame, "chat.composer.control.1")?;
-    let permission = node_hit(&frame, "chat.composer.control.2")?;
-
-    let bottom = model.rect.y + model.rect.height;
-    assert_eq!(bottom, thinking.rect.y + thinking.rect.height);
-    assert_eq!(bottom, permission.rect.y + permission.rect.height);
+    assert_eq!(3, surface.vendor_bar.controls.len());
+    let controls =
+        super::settings_geometry::assert_reachable_controls(&mut runtime, &surface, VIEWPORT)?;
+    for control in &controls {
+        assert_eq!(controls[0].x, control.x);
+        assert_eq!(controls[0].width, control.width);
+        assert_eq!(44, control.height);
+    }
     Ok(())
 }
 
@@ -32,7 +32,7 @@ fn header_svg_icon_buttons_have_no_visible_border_rings() -> Result<(), Box<dyn 
 }
 
 #[test]
-fn completed_message_bodies_have_symmetric_matching_vertical_margins()
+fn completed_message_contents_have_symmetric_matching_vertical_margins()
 -> Result<(), Box<dyn std::error::Error>> {
     let surface = conversation_surface()?;
     let mut runtime = ChatUiRuntime::light(&surface)?;
@@ -56,12 +56,14 @@ fn rendered_body_margins(
 ) -> Result<(usize, usize), Box<dyn std::error::Error>> {
     let prefix = format!("chat.message.{id}");
     assert!(find_node(frame.tree.root(), &format!("{prefix}.status")).is_none());
+    let role = node_hit(frame, &format!("{prefix}.role"))?;
     let body = node_hit(frame, &format!("{prefix}.body.0"))?;
     let card = tree_node(frame, &prefix)?;
     let row = tree_node(frame, &format!("{prefix}.row"))?;
     let bottom = top + dimension_px(&row.props().common.height)?;
     assert!(body.rect.y >= top && body.rect.y + body.rect.height <= bottom);
-    let margins = (body.rect.y - top, bottom - body.rect.y - body.rect.height);
+    assert!(role.rect.y >= top && role.rect.y + role.rect.height <= body.rect.y);
+    let margins = (role.rect.y - top, bottom - body.rect.y - body.rect.height);
     assert_eq!(vertical_padding(card)?, margins);
     Ok(margins)
 }
