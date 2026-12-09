@@ -18,54 +18,145 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  lint:
+  validation-scope:
     runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/hooks/test_docs_scope.py
+      - id: scope
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          scope=full
+          if [[ "$HEAD_REF" != release/* ]] && git show "$BASE:scripts/hooks/docs_scope.py" > "$RUNNER_TEMP/docs-scope.py" 2>/dev/null; then
+            scope="$(python3 "$RUNNER_TEMP/docs-scope.py" classify --base "$BASE" --head "$HEAD")"
+            if [[ "$scope" == documentation ]]; then
+              python3 "$RUNNER_TEMP/docs-scope.py" validate --base "$BASE" --head "$HEAD"
+            else
+              scope=full
+            fi
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: validation-scope
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require scope gate
+        env:
+          SCOPE_RESULT: ${{ needs.validation-scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - name: Documentation gate passed
+        if: needs.validation-scope.outputs.scope == 'documentation'
+        run: echo "Documentation validation completed"
+      - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.validation-scope.outputs.scope != 'documentation'
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@just
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just fmt-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just lint
+        if: needs.validation-scope.outputs.scope != 'documentation'
 
   ast-lint:
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Require scope gate
+        env:
+          SCOPE_RESULT: ${{ needs.validation-scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - name: Documentation gate passed
+        if: needs.validation-scope.outputs.scope == 'documentation'
+        run: echo "Documentation validation completed"
       - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: Swatinem/rust-cache@v2
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@just
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just ast-lint
+        if: needs.validation-scope.outputs.scope != 'documentation'
 
   test:
+    needs: validation-scope
+    if: always()
     # 公開 KUC が受理する Noto Color Emoji を備えた環境で実行する。
     runs-on: ubuntu-24.04
     steps:
+      - name: Require scope gate
+        env:
+          SCOPE_RESULT: ${{ needs.validation-scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - name: Documentation gate passed
+        if: needs.validation-scope.outputs.scope == 'documentation'
+        run: echo "Documentation validation completed"
       - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: Swatinem/rust-cache@v2
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@just
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - name: Install Linux text input libraries
+        if: needs.validation-scope.outputs.scope != 'documentation'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-dev
       - run: just local-provider-launcher-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just unit-test
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just repository-maintenance-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
 
   coverage:
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-24.04
     steps:
+      - name: Require scope gate
+        env:
+          SCOPE_RESULT: ${{ needs.validation-scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - name: Documentation gate passed
+        if: needs.validation-scope.outputs.scope == 'documentation'
+        run: echo "Documentation validation completed"
       - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: Swatinem/rust-cache@v2
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@just
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@cargo-llvm-cov
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - name: Install Linux text input libraries
+        if: needs.validation-scope.outputs.scope != 'documentation'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-dev
       - run: just coverage
+        if: needs.validation-scope.outputs.scope != 'documentation'
 
   ui-harness:
+    needs: validation-scope
+    if: always()
     runs-on: macos-latest
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
@@ -73,25 +164,52 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
+      - name: Require scope gate
+        env:
+          SCOPE_RESULT: ${{ needs.validation-scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - name: Documentation gate passed
+        if: needs.validation-scope.outputs.scope == 'documentation'
+        run: echo "Documentation validation completed"
       - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.validation-scope.outputs.scope != 'documentation'
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@just
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just manual-ui-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just storybook-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just host-e2e
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just harness-screenshot-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
 
   native-ui-matrix:
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-24.04-arm
     steps:
+      - name: Require scope gate
+        env:
+          SCOPE_RESULT: ${{ needs.validation-scope.result }}
+        run: test "$SCOPE_RESULT" = success
+      - name: Documentation gate passed
+        if: needs.validation-scope.outputs.scope == 'documentation'
+        run: echo "Documentation validation completed"
       - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: taiki-e/install-action@just
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - run: just harness-native-linux-matrix-check
+        if: needs.validation-scope.outputs.scope != 'documentation'
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && needs.validation-scope.outputs.scope != 'documentation'
         with:
           name: native-ui-matrix-linux-aarch64
           path: |
