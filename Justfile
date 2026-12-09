@@ -118,7 +118,7 @@ build-cache-guard-check:
     {{RTK_CMD}}python3 scripts/maintenance/test-cargo-guard.py
 
 repository-maintenance-check:
-    {{RTK_CMD}}python3 -B -m unittest scripts.hooks.test_issue_gate scripts.release.test_release_cleanup
+    {{RTK_CMD}}python3 -B -m unittest scripts.hooks.test_issue_gate scripts.hooks.test_docs_scope scripts.release.test_release_cleanup
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/security -p 'test_*.py'
 
 docker-cache-preview:

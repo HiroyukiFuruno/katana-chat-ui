@@ -126,7 +126,19 @@ def _new_commits(repo: Path, old_sha: str, new_sha: str) -> tuple[str, list[str]
     return base, commits
 
 
-def run_dispatch(repo: Path, push_text: str) -> int:
+def default_remote_is_current(repo: Path) -> bool:
+    """New refs need the actual current default branch, not a stale tracking ref."""
+    try:
+        branch = default_branch(repo)
+        tracking = str(git(repo, "rev-parse", f"refs/remotes/origin/{branch}")).strip()
+        result = git_process(repo, "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}")
+        fields = result.stdout.split()
+        return result.returncode == 0 and fields == [tracking, f"refs/heads/{branch}"]
+    except GateError:
+        return False
+
+
+def run_dispatch(repo: Path, push_text: str, remote_name: str = "origin") -> int:
     repo = repo.resolve()
     try:
         before = source_snapshot(repo)
@@ -134,8 +146,24 @@ def run_dispatch(repo: Path, push_text: str) -> int:
         print(f"pre-push dispatcher: {error}", file=sys.stderr)
         return 1
     environment, coverage_error = release_gate_environment(repo)
+    # Documentation steps operate on exact candidate blobs. Unknown, dirty,
+    # non-HEAD, or malformed pushes retain the original full release gate.
+    docs_only = False
+    if not before[2] and remote_name == "origin":
+        try:
+            updates = _push_updates(push_text.splitlines())
+            if (updates and all(update[1] == before[0] and not update[2].startswith("refs/heads/release/") for update in updates)
+                    and (not any(_is_zero_sha(update[3]) for update in updates) or default_remote_is_current(repo))):
+                scope = subprocess.run(
+                    [sys.executable, "scripts/hooks/docs_scope.py", "classify", "--push"],
+                    cwd=repo, input=push_text, text=True, capture_output=True, env=git_environment(),
+                )
+                docs_only = scope.returncode == 0 and scope.stdout.strip() == "documentation"
+        except (GateError, OSError):
+            pass
+    command = [sys.executable, "scripts/hooks/docs_scope.py", "validate", "--push"] if docs_only else ["just", "release-verify"]
     try:
-        gate = subprocess.run(["just", "release-verify"], cwd=repo, env=environment, check=False)
+        gate = subprocess.run(command, cwd=repo, env=environment, check=False, **({"input": push_text, "text": True} if docs_only else {}))
     except OSError as error:
         print(f"pre-push dispatcher: cannot run just release-verify: {error}", file=sys.stderr)
         return 127
@@ -144,7 +172,7 @@ def run_dispatch(repo: Path, push_text: str) -> int:
         return gate.returncode
 
     try:
-        if coverage_error:
+        if coverage_error and not docs_only:
             raise GateError(coverage_error)
         after = source_snapshot(repo)
         if before[2] or after[2]:
@@ -183,7 +211,7 @@ def run_dispatch(repo: Path, push_text: str) -> int:
 
 def main() -> int:
     try:
-        return run_dispatch(Path.cwd(), sys.stdin.read())
+        return run_dispatch(Path.cwd(), sys.stdin.read(), sys.argv[1] if len(sys.argv) == 2 else "")
     except GateError as error:
         print(f"pre-push dispatcher: {error}", file=sys.stderr)
         return 1

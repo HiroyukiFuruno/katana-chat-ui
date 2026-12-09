@@ -6,19 +6,15 @@ output:
 pre-commit:
   parallel: false
   commands:
-    fmt-check:
-      run: just fmt-check
-    lint:
-      run: just lint
-    ast-lint:
-      run: just ast-lint
+    scoped-validation:
+      run: python3 scripts/hooks/docs_pre_commit.py
 
 pre-push:
   parallel: false
   commands:
     issue-driven-release-verify:
       use_stdin: true
-      run: python3 scripts/hooks/dispatch.py
+      run: python3 scripts/hooks/dispatch.py "{1}"
 
 commit-msg:
   commands:
@@ -28,4 +24,4 @@ commit-msg:
 pre-pr:
   commands:
     release-verify:
-      run: just release-verify
+      run: python3 scripts/hooks/docs_pre_commit.py --pre-pr
