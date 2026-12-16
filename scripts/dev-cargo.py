@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import platform
+import runpy
 import shutil
 import signal
 import time
@@ -54,62 +55,122 @@ def cache_settings(cwd, env):
     }
 
 
-def live_group(group, ps):
-    # 終了済みの子孫を PID 1 が回収しない環境でも、ゾンビは待機対象にしない。
-    try:
-        os.killpg(group, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        # macOS ではゾンビだけのグループに対する存在確認が EPERM になる。
-        pass
-    states = subprocess.check_output([ps, "-A", "-o", "pgid=", "-o", "stat="], text=True)
-    if not states.strip():
+def process_table(ps):
+    output = subprocess.check_output(
+        [ps, "-A", "-o", "pid=,ppid=,pgid=,stat=,lstart="], text=True,
+        env={**os.environ, "LC_ALL": "C"}, timeout=10,
+    )
+    table = {}
+    for line in output.splitlines():
+        pid, parent, group, state, started = line.split(None, 4)
+        if not state.startswith("Z"):
+            table[int(pid)] = (int(parent), int(group), started.strip())
+    if os.getpid() not in table:
         raise RuntimeError("Cannot verify process groups")
-    for line in states.splitlines():
-        pgid, state = line.split()
-        if int(pgid) == group and not state.startswith("Z"):
-            return True
-    return False
+    return table
+
+
+def live_group(group, table):
+    return any(pgid == group for _, pgid, _ in table.values())
+
+
+def descendants(table, group, previous):
+    # 再親化の前に別セッションの子も記録し、PIDが再利用された場合は追跡しない。
+    children = {}
+    pending = []
+    for pid, (parent, pgid, started) in table.items():
+        children.setdefault(parent, []).append(pid)
+        if pgid == group or previous.get(pid) == started:
+            pending.append(pid)
+    found = {}
+    while pending:
+        pid = pending.pop()
+        if pid not in found:
+            found[pid] = table[pid][2]
+            pending.extend(children.get(pid, ()))
+    return found
+
+
+def wait_for_build(child, ps, interrupted):
+    tracked = {}
+    sent = 0
+    verified = True
+    while True:
+        status = child.poll()
+        if status is None and sent == len(interrupted):
+            try:
+                child.wait(timeout=0.1)
+            except subprocess.TimeoutExpired:
+                pass
+            continue
+        try:
+            table = process_table(ps)
+            tracked = descendants(table, child.pid, tracked)
+            group_alive = live_group(child.pid, table)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            print(f"Cannot verify Cargo descendants: {error}", file=sys.stderr)
+            verified = False
+            if status is not None:
+                break
+            group_alive = True
+        if group_alive:
+            while sent < len(interrupted):
+                try:
+                    os.killpg(child.pid, interrupted[sent])
+                except ProcessLookupError:
+                    pass
+                sent += 1
+        if status is not None and not tracked:
+            break
+        time.sleep(0.05)
+    return status, verified
 
 
 def run_isolated(command, cwd, env):
+    # 直接子が先に終了しても、検査と回収を終えるまで清掃を排他する。
+    guard = runpy.run_path(str(ROOT / "scripts/maintenance/cargo-guard.py"))
+    with guard["guard_lock"](ROOT, cleanup=False) as lock:
+        if lock is None:
+            raise RuntimeError("could not acquire the Cargo build lock")
+        return run_locked(command, cwd, env, lock.fileno())
+
+
+def run_locked(command, cwd, env, lock_fd):
     ps, lsof = shutil.which("ps"), shutil.which("lsof")
     if not ps or not lsof:
         raise SystemExit("dev-cargo requires ps and lsof for temporary output cleanup")
-    # guard が転送した中断も、Cargo と同じグループの子孫まで届ける。
-    child = None
     interrupted = []
 
-    def forward(number, _frame):
+    def record(number, _frame):
         interrupted.append(number)
-        if child is not None:
-            try:
-                os.killpg(child.pid, number)
-            except ProcessLookupError:
-                pass
 
-    handlers = {n: signal.signal(n, forward) for n in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    handlers = {n: signal.signal(n, record) for n in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     try:
         directory = Path(tempfile.mkdtemp(prefix="dev-cargo-")).resolve()
         entry = directory.stat()
         env.update(CARGO_TARGET_DIR=str(directory), CARGO_BUILD_TARGET_DIR=str(directory),
                    CARGO_BUILD_BUILD_DIR=str(directory))
-        try:
-            child = subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True)
-        except OSError:
-            directory.rmdir()
-            raise
-        if interrupted:
-            forward(interrupted.pop(0), None)
-        status = child.wait()
-        # Cargo 本体の終了後も build.rs やテストが処理を続ける場合がある。
-        while live_group(child.pid, ps):
-            time.sleep(0.05)
+        # 子が setsid 後にファイルを開き直す場合も、継承した書き込み端が閉じるまで待つ。
+        reader, writer = os.pipe()
+        with os.fdopen(reader, "rb") as lease:
+            try:
+                child = subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True,
+                                         pass_fds=(writer, lock_fd))
+            except OSError:
+                directory.rmdir()
+                raise
+            finally:
+                os.close(writer)
+            status, verified = wait_for_build(child, ps, interrupted)
+            while lease.read(4096):
+                pass
         if interrupted:
             status = 128 + interrupted[0]
         elif status < 0:
             status = 128 - status
+        if not verified:
+            print(f"Unverified temporary target retained: {directory}", file=sys.stderr)
+            return status or 1
         current = directory.lstat()
         if (current.st_dev, current.st_ino) != (entry.st_dev, entry.st_ino):
             raise RuntimeError(f"Temporary target changed: {directory}")
@@ -138,8 +199,7 @@ def run(cwd, args):
                                                  "CARGO_BUILD_BUILD_DIR")):
         raise SystemExit("Use the regular Cargo command for CI or a preconfigured build directory")
     env.update(cache_settings(cwd, env))
-    guard = ROOT / "scripts/maintenance/cargo-guard"
-    return run_isolated([str(guard), "run", "--", "cargo", args[0], "--locked", *args[1:]], cwd, env)
+    return run_isolated(["cargo", args[0], "--locked", *args[1:]], cwd, env)
 
 
 if __name__ == "__main__":

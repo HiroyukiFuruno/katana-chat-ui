@@ -12,11 +12,20 @@ projects. Local and path crates still go to rustc. The 4 GiB disk cache
 under `~/.cache/katana/sccache-<os>-<arch>` is shared per host platform.
 Existing wrapper settings take precedence. Without sccache, or with
 `WORKSPACE_RUST_CACHE=0`, the temporary build runs without this cache.
-Run `python3 scripts/test_dev_cargo.py` to check the lifecycle.
+Run `python3 scripts/test_dev_cargo.py` and `just repository-maintenance-check` to check the lifecycle.
 
-On interruption the launcher forwards the signal, waits for the Cargo
-process group to exit and checks open files with `lsof`. A busy or
-unverifiable target is retained and reported on stderr.
+The launcher holds the shared build lock through final cleanup. Before
+forwarding an interruption to the Cargo process group it records descendants
+by PID and start time, including processes in other sessions. Cleanup waits
+for those processes and for the last inherited pipe writer to close. The
+launcher checks open files with `lsof` and retains an unverifiable target.
+Concurrent guarded cleanup returns 3 until the build lock is released.
+
+Keep the inherited descriptors open in workers that outlive their parent.
+A fully detached worker that closes them and becomes orphaned before the
+process snapshot cannot be tracked reliably. For such jobs use ordinary
+Cargo with an explicit persistent target. A long-lived service that keeps
+the descriptors open will delay cleanup until it releases them.
 
 The 4 GiB limit is shared per host OS and architecture. Tests started
 from the same 2,014 cached files (1,876.45 MiB) on macOS arm64. Two
