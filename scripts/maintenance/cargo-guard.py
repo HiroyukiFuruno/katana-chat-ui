@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import errno
 import json
 import os
@@ -296,11 +297,18 @@ def metadata_target_paths(
     return validate_targets(root, targets)
 
 
-def run(command: list[str], cleanup: bool, root: Path) -> int:
+@contextmanager
+def guard_lock(root: Path, cleanup: bool):
+    """Keep the build/maintenance lock for the caller's entire operation."""
     path = lock_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+") as lock:
-        if not acquire(lock, blocking=not cleanup):
+        yield lock if acquire(lock, blocking=not cleanup) else None
+
+
+def run(command: list[str], cleanup: bool, root: Path) -> int:
+    with guard_lock(root, cleanup) as lock:
+        if lock is None:
             print("guarded cargo command is active; refusing cache maintenance", file=sys.stderr)
             return 3
         targets = metadata_target_paths(root, command) if cleanup else []

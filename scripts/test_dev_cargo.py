@@ -30,7 +30,7 @@ class DevCargoTests(unittest.TestCase):
         ps = shutil.which("ps")
         with subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True) as child:
             os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
-            self.assertFalse(driver["live_group"](child.pid, ps))
+            self.assertFalse(driver["live_group"](child.pid, driver["process_table"](ps)))
 
     @unittest.skipUnless(os.name == "posix", "POSIX signals")
     def test_interrupt_preserves_live_target(self):
