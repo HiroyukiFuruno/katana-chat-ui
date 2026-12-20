@@ -11,6 +11,8 @@ ROLE_SPECS=(
 )
 ROLE_NAMES=tuple(row[0] for row in ROLE_SPECS)
 PROBE_KINDS=tuple(row[1] for row in ROLE_SPECS)
+# `just check` 前の実admission専用。正式four-role contractには使わない。
+RECHECK_ROLES=('kcu-storybook','native_focus_contract')
 TARGET='aarch64-unknown-linux-gnu'
 FOCUS_BINARY='/cov-target/'+TARGET+'/release/examples/native_focus_contract'
 FOCUS_CASES=('sibling','window-blur')
@@ -30,7 +32,7 @@ def role_sources(role):
 
 def focus_paths(code_root="/workspace"):
     prefix=code_root+'/scripts/coverage/native/focus/'
-    result={role:prefix+name for role,name in [('driver','driver.py'),('support','support_probe.py'),
+    result={role:prefix+name for role,name in [('driver','driver.py'),('support','support_probe.py'),('observations','observations.py'),
         ('display','run-display.sh'),('boot','boot-ibus.sh'),('wrapper','run-sealed.sh'),('verify','verify.py')]}
     result.update(binary=FOCUS_BINARY,**{'compiler-receipt':'/artifacts/rustc-linux.txt',
         'build-receipt':'/artifacts/build-results.json','program':'/workspace/'+spec('native_focus_contract')['source'],
@@ -66,9 +68,14 @@ def validate_artifact(message,role):
     binary=PurePosixPath(message['executable'])
     expected=PurePosixPath('/cov-target')/TARGET/('release' if row['profile']=='release' else 'debug')
     if row['kind']=='example':expected/='examples'
-    elif row['kind']=='test':expected/='deps'
+    elif row['kind']=='test':
+        match=re.fullmatch(re.escape(role)+r'-([0-9a-f]{16})',binary.name)
+        require(match is not None,'Cargo test executable identifier differs')
+        package=PurePosixPath(row['manifest']).parent.name
+        expected=expected/'build'/package/match.group(1)/'out'
+    require(str(binary)==message['executable'],'noncanonical Cargo executable path')
     require('..' not in binary.parts and binary.parent==expected,'Cargo executable path/profile differs')
-    require((bool(re.fullmatch(re.escape(role)+r'-[0-9a-f]+',binary.name)) if row['kind']=='test' else binary.name==role),
+    require(row['kind']=='test' or binary.name==role,
         'Cargo executable name differs')
     return str(binary)
 

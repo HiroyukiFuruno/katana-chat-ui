@@ -1,10 +1,13 @@
 """Preserve every declared official object/profile and reexport unchanged counts."""
 from pathlib import Path
 import shlex
-import shutil
+import sys
 
 from common import artifact, command, evidence_text, require, save_json, sha256, successful
 from coverage_data import document, same_measurement
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.verification.records import copy_artifact
 
 
 def export_argv(record,*,io=None):
@@ -42,7 +45,7 @@ def preserve(paths, root, target):
         saved = target / path.relative_to(root)
         saved.parent.mkdir(parents=True, exist_ok=True)
         before = sha256(path)
-        shutil.copyfile(path, saved)
+        copy_artifact(path, saved)
         require(before == sha256(saved) == sha256(path), "object/profile changed while saving")
         records.append({"original": str(path), "saved": str(saved), "sha256": before,
                         "bytes": saved.stat().st_size})

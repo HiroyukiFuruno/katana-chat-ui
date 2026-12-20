@@ -9,9 +9,24 @@ from capture_bundle import export_argv, inputs, preserve
 
 
 class CaptureTests(unittest.TestCase):
+    def test_capture_is_independent_and_never_overwrites_previous_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            source = root / "input.profraw"
+            source.write_bytes(b"measured")
+            destination = root / "saved"
+            records = preserve([source], root, destination)
+            saved = Path(records[0]["saved"])
+            self.assertFalse(saved.samefile(source))
+            source.write_bytes(b"next run")
+            self.assertEqual(saved.read_bytes(), b"measured")
+            with self.assertRaises(FileExistsError):
+                preserve([source], root, destination)
+            self.assertEqual(saved.read_bytes(), b"measured")
+
     def test_actual_argv_parser_keeps_original_objects_profile_and_ignore(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             so, se = root / "out", root / "err"
             so.write_text("")
             text = "Running `/tool/llvm-cov export -format=text -instr-profile=/repo/target/p.profdata -object target/a -ignore-filename-regex TEST_POLICY`\n"
@@ -27,7 +42,7 @@ class CaptureTests(unittest.TestCase):
 
     def test_fresh_profile_closure_and_saved_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             target = root / "target"
             target.mkdir()
             binary, raw, indexed = [target / n for n in ("binary", "one.profraw", "p.profdata")]

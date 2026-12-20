@@ -10,24 +10,25 @@ import sys
 CODE_ROOT=Path(__file__).resolve().parents[3]
 ROOT=Path(os.environ.get('KCU_COVERAGE_SUBJECT_ROOT',str(CODE_ROOT)))
 sys.path[:0]=[str(CODE_ROOT/'scripts/coverage'),str(CODE_ROOT/'scripts/coverage/matrix')]
-from native_roles import ROLE_NAMES,PROBE_KINDS,validate_build_roles
+from native_roles import ROLE_NAMES,PROBE_KINDS,RECHECK_ROLES,validate_build_roles
+
+from native.process_support import run, wait_for
+from native.profile_output import sha, preserve_object, require_normal_exit, persist_profiles
+from native.profile_output import profile_evidence as _profile_evidence, export as _export
+from native.presentation import PresentedPixels, wait_for_presented_pixels as _presented_pixels
 
 OUT = Path('/artifacts')
 
-def run(argv, timeout=30, **kwargs):
-    return subprocess.run(argv, check=True, text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, timeout=timeout, **kwargs).stdout.strip()
 
-def wait_for(query, process, label, seconds=30):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise RuntimeError('native process exited before ' + label)
-        result = query()
-        if result:
-            return result
-        time.sleep(0.1)
-    raise RuntimeError('timed out waiting for ' + label)
+
+def profile_evidence(kind, started):
+    return _profile_evidence(kind, started, OUT=OUT)
+
+def export(records):
+    return _export(records, OUT=OUT, run=run)
+
+def wait_for_presented_pixels(window, process):
+    return _presented_pixels(window, process, OUT=OUT, frame_revision=frame_revision, run=run, sha=sha)
 
 def find_window():
     result = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', '^katana-chat-ui harness floem$'],
@@ -50,53 +51,8 @@ def frame_revision():
     return max((record['seq'] for record in records), default=0)
 
 
-class PresentedPixels:
-    def __init__(self):
-        self.previous = None
-
-    def observe(self, width, height, colors, signature):
-        if (width, height) != (1280, 900) or colors <= 1:
-            self.previous = None
-            return False
-        ready = self.previous == signature
-        self.previous = signature
-        return ready
 
 
-def wait_for_presented_pixels(window, process):
-    deadline = time.monotonic() + 30
-    candidates = OUT / 'first-frame-candidates'
-    candidates.mkdir()
-    state = PresentedPixels()
-    observations = []
-    try:
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                raise RuntimeError('native process exited before presented pixels')
-            path = candidates / (str(len(observations)).zfill(4) + '.png')
-            observation = {'started_at': time.time(), 'trace_revision_before': frame_revision(),
-                           'path': str(path)}
-            run(['import', '-window', window, str(path)], timeout=max(0.001, deadline - time.monotonic()))
-            width, height, colors, signature = run(
-                ['identify', '-format', '%w %h %k %#', str(path)],
-                timeout=max(0.001, deadline - time.monotonic())).split()
-            width, height, colors = int(width), int(height), int(colors)
-            ready = state.observe(width, height, colors, signature)
-            observation.update(finished_at=time.time(), trace_revision_after=frame_revision(),
-                width=width, height=height, colors=colors, signature=signature,
-                sha256=sha(path), ready=ready)
-            observations.append(observation)
-            if ready:
-                saved = OUT / 'floem-before.png'
-                shutil.copy2(path, saved)
-                if sha(saved) != observation['sha256']:
-                    raise RuntimeError('first image differs from the captured original')
-                return
-            time.sleep(min(0.1, max(0, deadline - time.monotonic())))
-        raise RuntimeError('timed out waiting for nonuniform stable presented pixels')
-    finally:
-        (OUT / 'first-frame-readiness.json').write_text(json.dumps(
-            {'deadline_seconds': 30, 'observations': observations}, indent=2))
 
 
 def floem_inputs(window, process):
@@ -126,18 +82,9 @@ def floem_inputs(window, process):
     (OUT / 'floem-wm-protocols.txt').write_text(protocols)
     run(['xdotool', 'key', '--clearmodifiers', 'alt+F4'])
 
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def require_normal_exit(code):
-    if code != 0:
-        raise RuntimeError('native process did not exit normally: ' + str(code))
 
-def profile_evidence(kind, started):
-    profiles = sorted((OUT / 'native-profiles').glob(kind + '-*.profraw'))
-    if not profiles or any(p.stat().st_size == 0 or p.stat().st_mtime < started for p in profiles):
-        raise RuntimeError('fresh nonempty native profile is missing')
-    return [{'path': str(p), 'sha256': sha(p), 'size': p.stat().st_size, 'mtime_ns':p.stat().st_mtime_ns} for p in profiles]
+
 
 
 def execute(record,case=None):
@@ -182,10 +129,7 @@ def execute(record,case=None):
                 raise RuntimeError('document extent tests incomplete')
         profiles = profile_evidence(prefix, started)
         proof['profiles'] = profiles
-        objects = OUT / 'objects'
-        objects.mkdir(exist_ok=True)
-        copied = objects / binary.name
-        shutil.copy2(binary, copied)
+        copied = preserve_object(binary, OUT / 'objects')
         proof['object'] = str(copied)
         proof['object_sha256'] = sha(copied)
         if proof['object_sha256'] != proof['binary_sha256']:
@@ -217,30 +161,14 @@ def execute(record,case=None):
                 process.wait()
         (OUT / (prefix + '-probe-result.json')).write_text(json.dumps(proof, indent=2))
 
-def export(records):
-    sysroot = run(['rustc', '--print', 'sysroot'])
-    tools = Path(sysroot) / 'lib/rustlib/aarch64-unknown-linux-gnu/bin'
-    profiles = [p['path'] for record in records for p in record['profiles']]
-    merged = str(OUT / 'native-profiles/native.profdata')
-    commands = [[str(tools / 'llvm-profdata'), 'merge', '-sparse', '--failure-mode=any', *profiles, '-o', merged]]
-    run(commands[0])
-    objects = [argument for record in records for argument in ['-object', record['object']]]
-    commands.append([str(tools / 'llvm-cov'), 'export', '-instr-profile=' + merged, *objects])
-    with (OUT / 'native-coverage.json').open('x') as output, (OUT / 'native-export.stderr').open('x') as stderr:
-        subprocess.run(commands[-1], check=True, stdout=output, stderr=stderr)
-    diagnostics = (OUT / 'native-export.stderr').read_text()
-    if diagnostics.strip():
-        raise RuntimeError('LLVM emitted diagnostics; retain them rather than skipping functions')
-    (OUT / 'llvm-commands.json').write_text(json.dumps(commands, indent=2))
-    data = json.loads((OUT / 'native-coverage.json').read_text())['data'][0]
-    paints = [f for f in data.get('functions', []) if 'RasterChatView' in f['name']
-              and 'paint' in f['name'] and f['count'] > 0]
-    if not paints:
-        raise RuntimeError('profile does not prove native RasterChatView paint executed')
-    (OUT / 'native-paint-functions.json').write_text(json.dumps(paints, indent=2))
-    (OUT / 'native-profile-result.json').write_text(json.dumps({'normal_exit_profiles': True,
-        'floem_paint_executed': True, 'native_binary_count': len(records),
-        'mac_100_gate_satisfied': False, 'totals': data['totals']}, indent=2))
+
+
+def recheck_builds(builds):
+    if [row.get('role') for row in builds] != list(RECHECK_ROLES):
+        raise RuntimeError('recheck roles differ')
+    if any(row.get('exit') != 0 for row in builds):
+        raise RuntimeError('recheck role build failed')
+    return builds
 
 def main():
     if os.environ.get('KCU_X11_HEADLESS') != '1' or os.environ.get('WAYLAND_DISPLAY'):
@@ -249,17 +177,23 @@ def main():
     shutil.copy2(fixture, OUT / 'floem-surface.json')
     if sha(fixture) != sha(OUT / 'floem-surface.json'):
         raise RuntimeError('versioned fixture changed while copying')
-    builds=json.loads((OUT/'build-results.json').read_text());validate_build_roles(builds)
+    builds=json.loads((OUT/'build-results.json').read_text())
+    admission=os.environ.get('KCU_RECHECK_ADMISSION') == '1'
+    if admission:
+        recheck_builds(builds)
+    else:
+        validate_build_roles(builds)
     records=[]
     modern=os.environ.get('KCU_COVERAGE_CODE_ROOT')=='/tools'
     for record in builds:
         if record['kind']=='focus':continue
-        if record['kind']=='storybook' and modern:
+        if record['kind']=='storybook' and (modern or admission):
             cases=[execute(record,case) for case in ('smoke','interactive')]
             combined=dict(cases[0],cases=cases,argv=[record['binary']],profiles=[p for case in cases for p in case['profiles']],
                 finished_at=cases[-1]['finished_at'])
-            (OUT/'storybook-probe-result.json').write_text(json.dumps(combined,indent=2));records.append(combined)
+            (OUT/('recheck-storybook-result.json' if admission else 'storybook-probe-result.json')).write_text(json.dumps(combined,indent=2));records.append(combined)
         else:records.append(execute(record))
+    persist_profiles(records)
     (OUT/'core-probes.json').write_text(json.dumps(records,indent=2))
 
 if __name__ == '__main__':

@@ -49,10 +49,21 @@ def delete_window(window,pid,run,*,library=None,timeout=None):
     finally:library.XCloseDisplay(display)
 
 
+def capture(window,image,run,deadline,clock):
+    import hashlib
+    run(['import','-window',window,str(image)],timeout=max(0.001,deadline-clock()))
+    width,height,colors,signature=run(['identify','-format','%w %h %k %#',str(image)],timeout=max(0.001,deadline-clock())).split()
+    return {'width':int(width),'height':int(height),'colors':int(colors),'signature':signature,
+            'path':str(image),'sha256':hashlib.sha256(image.read_bytes()).hexdigest()}
+
+
 def interactive(process,out,run,*,clock=time.monotonic,pause=time.sleep,delete=delete_window,seconds=30,started=None):
     if seconds!=30:raise RuntimeError('interactive native deadline is fixed at 30 seconds')
     if os.environ.get('KCU_X11_HEADLESS')!='1' or os.environ.get('WAYLAND_DISPLAY'):raise RuntimeError('private Xvfb required')
     deadline=(clock() if started is None else started)+seconds;out=Path(out);out.mkdir();window=None;previous=None;observations=[]
+    probes=[]
+    startup=out.parent/'storybook-presentation-probes'
+    startup.mkdir()
     while clock()<deadline:
         if process.poll() is not None:raise RuntimeError('interactive child exited before real window/paint/close')
         if window is None:
@@ -60,15 +71,19 @@ def interactive(process,out,run,*,clock=time.monotonic,pause=time.sleep,delete=d
             except subprocess.CalledProcessError:windows=[]
             if len(windows)==1:window=windows[0]
             elif len(windows)>1:raise RuntimeError('interactive window is ambiguous')
+        elif not probes or probes[-1]['colors']<=1:
+            # X11 で窓が表示された時点では初回描画がまだ提示されていない場合がある。
+            row=capture(window,startup/f'{len(probes):04}.png',run,deadline,clock)
+            probes.append(row)
+            if (row['width'],row['height'])!=(1280,900):
+                raise RuntimeError('interactive startup geometry differs')
         else:
             image=out/(str(len(observations)).zfill(4)+'.png')
-            run(['import','-window',window,str(image)],timeout=max(0.001,deadline-clock()))
-            width,height,colors,signature=run(['identify','-format','%w %h %k %#',str(image)],timeout=max(0.001,deadline-clock())).split()
-            import hashlib
-            row={'width':int(width),'height':int(height),'colors':int(colors),'signature':signature,
-                'path':str(image),'sha256':hashlib.sha256(image.read_bytes()).hexdigest()};observations.append(row)
-            good=(int(width),int(height))==(1280,900) and int(colors)>1
-            if good and previous==signature:
+            row=capture(window,image,run,deadline,clock)
+            observations.append(row)
+            if (row['width'],row['height'])!=(1280,900) or row['colors']<=1:
+                raise RuntimeError('interactive paint lost after presentation')
+            if previous==row['signature']:
                 remaining=deadline-clock()
                 if remaining<=0:raise RuntimeError('interactive paint consumed close deadline')
                 close=delete(window,process.pid,run,timeout=remaining)
@@ -76,8 +91,8 @@ def interactive(process,out,run,*,clock=time.monotonic,pause=time.sleep,delete=d
                 if remaining<=0:raise RuntimeError('interactive close deadline expired')
                 code=process.wait(timeout=remaining)
                 if code!=0:raise RuntimeError('interactive child did not naturally exit zero')
-                return {'paint_observations':observations,'close':close,'exit':code,'normal_close':True,'timeout_seconds':30}
-            previous=signature if good else None
+                return {'presentation_probes':probes,'paint_observations':observations,'close':close,'exit':code,'normal_close':True,'timeout_seconds':30}
+            previous=row['signature']
         pause(min(0.1,max(0,deadline-clock())))
     raise RuntimeError('interactive native lifecycle exceeded 30 seconds')
 

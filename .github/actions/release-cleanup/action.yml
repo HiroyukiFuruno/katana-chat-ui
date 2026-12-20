@@ -1,0 +1,37 @@
+name: Release cleanup
+description: Verify publication before cleaning the selected local branch
+inputs:
+  version:
+    description: Admitted release version
+    required: true
+  event-name:
+    description: Original workflow event
+    required: true
+  source-branch:
+    description: Original release source branch
+    required: true
+  github-token:
+    description: Read-only publication verification credential
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify publication and clean selected local release branch
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        RELEASE_VERSION: ${{ inputs.version }}
+        RELEASE_EVENT_NAME: ${{ inputs.event-name }}
+        SOURCE_BRANCH: ${{ inputs.source-branch }}
+      run: |
+        args=(--release-tag "${RELEASE_VERSION}")
+        if [[ "${RELEASE_EVENT_NAME}" == "workflow_dispatch" ]]; then
+          args+=(--sync-only)
+        else
+          case "${SOURCE_BRANCH}" in
+            main|master) args+=(--sync-only) ;;
+            release/*) args+=(--branch "${SOURCE_BRANCH}") ;;
+            *) echo "Unrecognized release source branch; refusing cleanup." >&2; exit 1 ;;
+          esac
+        fi
+        python3 scripts/release/release_cleanup.py "${args[@]}"

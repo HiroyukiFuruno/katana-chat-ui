@@ -18,13 +18,13 @@ def unit_docker_image(argv,**kwargs):
     import subprocess
     value=''
     if argv[:3]==['docker','image','inspect']:
-        row={'Id':BASE if argv[3]=='rust:1.97.1-bookworm' else IMAGE,'Os':'linux','Architecture':'arm64'}
-        if argv[3]=='rust:1.97.1-bookworm':row.update(RepoTags=['rust:1.97.1-bookworm'],RepoDigests=[DIGEST])
+        row={'Id':BASE if argv[3]=='rust:1.100.1-bookworm' else IMAGE,'Os':'linux','Architecture':'arm64'}
+        if argv[3]=='rust:1.100.1-bookworm':row.update(RepoTags=['rust:1.100.1-bookworm'],RepoDigests=[DIGEST])
         else:assert argv[3]==IMAGE
         value=json.dumps([row])
     elif argv[:2]==['docker','build']:
         Path(argv[argv.index('--iidfile')+1]).write_text(IMAGE+'\n')
-    else:assert argv==['docker','pull','--platform','linux/arm64','rust:1.97.1-bookworm']
+    else:assert argv==['docker','pull','--platform','linux/arm64','rust:1.100.1-bookworm']
     if kwargs.get('stdout') is not None:kwargs['stdout'].write(value.encode())
     return subprocess.CompletedProcess(argv,0)
 
@@ -32,22 +32,22 @@ def unit_docker_image(argv,**kwargs):
 def cargo_artifact(role):
     row=spec(role);directory='/cov-target/aarch64-unknown-linux-gnu/'+('release' if row['profile']=='release' else 'debug')
     if row['kind']=='example':directory+='/examples'
-    elif row['kind']=='test':directory+='/deps'
-    binary=directory+'/'+role+('-abc123' if row['kind']=='test' else '')
+    elif row['kind']=='test':directory+='/build/katana-chat-ui/0123456789abcdef/out'
+    binary=directory+'/'+role+('-0123456789abcdef' if row['kind']=='test' else '')
     target={'name':role,'kind':[row['kind']],'src_path':'/workspace/'+row['source']}
     return {'reason':'compiler-artifact','manifest_path':'/workspace/'+row['manifest'],
         'target':target,'profile':{'test':row['kind']=='test'},'executable':binary}
 
 
 def image_receipt(f,source):
-    base={'Id':BASE,'Os':'linux','Architecture':'arm64','RepoTags':['rust:1.97.1-bookworm'],'RepoDigests':[DIGEST]}
+    base={'Id':BASE,'Os':'linux','Architecture':'arm64','RepoTags':['rust:1.100.1-bookworm'],'RepoDigests':[DIGEST]}
     native={'Id':IMAGE,'Os':'linux','Architecture':'arm64'}
     argv=['docker','build','--platform','linux/arm64','--cpu-period','100000','--cpu-quota','200000',
         '--file','scripts/coverage/native/Dockerfile','--build-arg','NATIVE_BASE_IMAGE='+DIGEST,'--iidfile','/UNIT/native.iid','scripts/coverage/native']
-    pairs=[(['docker','pull','--platform','linux/arm64','rust:1.97.1-bookworm'],''),
-        (['docker','image','inspect','rust:1.97.1-bookworm'],json.dumps([base])),(argv,''),
+    pairs=[(['docker','pull','--platform','linux/arm64','rust:1.100.1-bookworm'],''),
+        (['docker','image','inspect','rust:1.100.1-bookworm'],json.dumps([base])),(argv,''),
         (['docker','image','inspect',IMAGE],json.dumps([native]))]
-    return {'schema':'native-ci-image-v1','versioned_base':'rust:1.97.1-bookworm','base_repo_digest':DIGEST,
+    return {'schema':'native-ci-image-v1','versioned_base':'rust:1.100.1-bookworm','base_repo_digest':DIGEST,
         'base_image_id':BASE,'image_id':IMAGE,'inspect_id':IMAGE,'iidfile_text':IMAGE+'\n','build_exit':0,
         'dockerfile_sha256':f.snapshot['scripts/coverage/native/Dockerfile'],'source_snapshot':source,
         'commands':[{'argv':argv,'cwd':'/UNIT','exit':0,'stdout_text':text,'stderr_text':''} for argv,text in pairs]}
@@ -110,8 +110,8 @@ def native_fixture(f,source):
     links.append(f.file('native/floem-surface.json','{"UNIT":true}'))
     links.append(f.file('native/document-extent-app.log','test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;\n'))
     links.append(f.file('native/rustc-linux.txt','release: '+COMPILER['release']+'\ncommit-hash: '+COMPILER['commit']+'\nLLVM version: '+COMPILER['llvm']))
-    for name in ('llvm-cov-version.txt','llvm-profdata-version.txt'):links.append(f.file('native/'+name,'22.1.6-rust-1.97.1-stable'))
-    links.append(f.file('native/cargo-llvm-cov-version.txt','cargo-llvm-cov 0.9.1'))
+    for name in ('llvm-cov-version.txt','llvm-profdata-version.txt'):links.append(f.file('native/'+name,'23.1.5-rust-1.100.1-stable'))
+    links.append(f.file('native/cargo-llvm-cov-version.txt','cargo-llvm-cov 0.9.4'))
     for name in ('coverage-env.sh','floem-wm-protocols.txt'):links.append(f.file('native/'+name,'UNIT only'))
     lookup={Path(r['path']).name:r for r in links}
     files={}

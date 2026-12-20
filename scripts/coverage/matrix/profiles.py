@@ -5,9 +5,9 @@ from artifacts import require
 MAX_COUNTER = (1 << 64) - 1
 
 
-def parse_records(text):
+def record_entries(text):
     lines = [line for line in text.splitlines() if line]
-    records = {}
+    require(lines, "empty instrprof inventory")
     index = 0
     while index < len(lines):
         require(len(lines) - index >= 6, "truncated profile record")
@@ -22,10 +22,15 @@ def parse_records(text):
         require(len(values) == size and all(0 <= v <= MAX_COUNTER for v in values),
                 "invalid/truncated profile counters")
         key = (name, function_hash)
+        yield key, values
+        index += 6 + size
+
+
+def parse_records(text):
+    records = {}
+    for key, values in record_entries(text):
         require(key not in records, "duplicate profile identity")
         records[key] = values
-        index += 6 + size
-    require(records, "empty instrprof inventory")
     return records
 
 

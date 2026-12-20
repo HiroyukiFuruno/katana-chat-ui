@@ -5,7 +5,7 @@ import subprocess
 from artifacts import artifact, check_artifact, check_profile_closure, check_sources, checked_json, read_json, require
 from coverage_data import document
 SCHEMA = 'coverage-matrix-plan-v2'
-COMPILER = {'release': '1.97.1', 'commit': '8bab26f4f68e0e26f0bb7960be334d5b520ea452', 'llvm': '22.1.6'}
+COMPILER = {'release': '1.100.1', 'commit': '20ddd01716a87c0fcf06ae4752d85a4abc15bcdf', 'llvm': '23.1.5'}
 FIELDS = {'schema', 'workspace', 'source_snapshot', 'baseline', 'tools', 'tool_versions', 'compiler', 'ignore_filename_regex', 'expected_producers', 'producers', 'workspace_metadata'}
 PRODUCER_FIELDS = {'id', 'kind', 'objects', 'profiles', 'auxiliary_profiles', 'profile_roots', 'source_snapshot_sha256', 'compiler', 'evidence'}
 
@@ -43,7 +43,7 @@ def original_ignore(capture, workspace, expected_counts=None):
 def tool_version(path, *, io=None):
     result = subprocess.run([str(io.physical(path)), '--version'], capture_output=True, text=True, check=False)
     require(result.returncode == 0 and (not result.stderr), 'tool version failed')
-    require('22.1.6-rust-1.97.1-stable' in result.stdout, 'unexpected LLVM build')
+    require('23.1.5-rust-1.100.1-stable' in result.stdout, 'unexpected LLVM build')
     return result.stdout
 
 @io_operation

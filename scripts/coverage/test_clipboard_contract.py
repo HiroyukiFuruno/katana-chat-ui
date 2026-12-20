@@ -83,7 +83,9 @@ class ClipboardContractTests(unittest.TestCase):
             'draft_before':[],'draft_after':[],'actions_before':[],'actions_after':[],'error_branch_measured':False}
         value['latest_frame']=deepcopy(value['after_frame'])
         case={'started_at':0.5,'finished_at':5,'clipboard_noowner':value,'input_point':{'x':9,'y':84},
-            'real_view_bounds':[{'value':{'name':'chat','layout_x0':0,'layout_y0':64}}]};clipboard_case(case)
+            'window_geometry':{'WIDTH':'1280','HEIGHT':'900'},'expected_composer':{'x':0,'y':0,'width':18,'height':40},
+            'real_view_bounds':[{'value':{'name':'chat','geometry_source':'compute-layout-window-origin',
+                'x0':0,'y0':0,'x1':1280,'y1':836,'layout_x0':0,'layout_y0':64,'layout_x1':1280,'layout_y1':900}}]};clipboard_case(case)
         for mutate in (lambda v:v['before'].update(owner=1),lambda v:v.update(error_branch_measured=True),
             lambda v:v['after_frame'].update(seq=1),lambda v:v['after_frame'].update(marked=True),lambda v:v['actions_after'].append('Submit')):
             bad=deepcopy(case);mutate(bad['clipboard_noowner'])

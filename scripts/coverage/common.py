@@ -24,11 +24,15 @@ def head(root, *, io=None):
 @io_operation
 def snapshot(root, *, io=None):
     names = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=io.physical(root)).decode().split('\x00')
+    deleted = set(subprocess.check_output(['git', 'ls-files', '--deleted', '-z'], cwd=io.physical(root)).decode().split('\x00'))
     result = {}
     for name in sorted(set(names)):
         if not name or name.startswith(('tmp/', '.codex-attachments/')):
             continue
         path = io.physical(root / name)
+        # 未stageの削除もsource集合の変化として扱い、前後の集合比較で検出する。
+        if name in deleted and not path.exists() and not path.is_symlink():
+            continue
         require(path.is_file() and (not path.is_symlink()), 'nonregular source: ' + name)
         result[name] = sha256(path)
     require({n for n in result if n.endswith('Cargo.lock')} == LOCKS, 'all seven locks required')

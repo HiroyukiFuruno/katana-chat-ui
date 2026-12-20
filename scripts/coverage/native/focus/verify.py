@@ -14,7 +14,7 @@ PROPOSAL=ROOT/'scripts/coverage/native/focus'
 EXPECTED_PATHS={
     'binary':Path(FOCUS_BINARY),'compiler-receipt':Path('/artifacts/rustc-linux.txt'),
     'build-receipt':Path('/artifacts/build-results.json'),'driver':PROPOSAL/'driver.py',
-    'support':PROPOSAL/'support_probe.py','display':PROPOSAL/'run-display.sh',
+    'support':PROPOSAL/'support_probe.py','observations':PROPOSAL/'observations.py','display':PROPOSAL/'run-display.sh',
     'boot':PROPOSAL/'boot-ibus.sh','wrapper':PROPOSAL/'run-sealed.sh','verify':PROPOSAL/'verify.py',
     'program':Path('/workspace/tools/manual-host-floem/examples/native_focus_contract.rs'),
     'consumer-manifest':Path('/workspace/tools/manual-host-floem/Cargo.toml'),
@@ -54,7 +54,7 @@ def verify(path,external):
         for name,row in origin['scripts'].items():
             actual=checked({'container_path':str(Path('/tools')/name),'sha256':row['sha256']})
             require(row['mode']==('100755' if actual.stat().st_mode&0o100 else '100644'),'focus T filemode differs')
-    require(set(data['files'])==set(EXPECTED_PATHS),'exact twelve focus roles required')
+    require(set(data['files'])==set(EXPECTED_PATHS),'exact focus execution roles required')
     for name,record in data['files'].items():
         require(record['container_path']==str(EXPECTED_PATHS[name]),'focus role path differs from actual use');checked(record)
     source=data['source_snapshot']

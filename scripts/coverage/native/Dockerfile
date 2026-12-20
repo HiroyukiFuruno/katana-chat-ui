@@ -1,10 +1,10 @@
-ARG NATIVE_BASE_IMAGE=rust:1.97.1-bookworm
+ARG NATIVE_BASE_IMAGE=rust:1.100.1-bookworm
 FROM ${NATIVE_BASE_IMAGE}
 ARG NATIVE_BASE_IMAGE
 RUN printf '%s' "$NATIVE_BASE_IMAGE" | grep -Eq '^(docker.io/library/)?rust@sha256:[0-9a-f]{64}$'
-ARG COV_TOOL_SHA=abf5f13c1520f8756d2192bfaaeadb0208f5b7eaa8cadc15bf847befa42b7360
-RUN rustup toolchain install 1.97.1 --profile minimal --component llvm-tools-preview
-RUN curl --fail --location --retry 3 https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.1/cargo-llvm-cov-aarch64-unknown-linux-gnu.tar.gz --output /tmp/cargo-llvm-cov.tar.gz \
+ARG COV_TOOL_SHA=ec696360f94e7fca7ab941f4ac234edb5e6172c3132eff7fd6458b240f8d22b9
+RUN rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
+RUN curl --fail --location --retry 3 https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-aarch64-unknown-linux-gnu.tar.gz --output /tmp/cargo-llvm-cov.tar.gz \
     && echo "${COV_TOOL_SHA}  /tmp/cargo-llvm-cov.tar.gz" | sha256sum --check \
     && tar -xzf /tmp/cargo-llvm-cov.tar.gz -C /usr/local/bin \
     && /usr/local/bin/cargo-llvm-cov llvm-cov --version
@@ -26,7 +26,7 @@ RUN set -eu; for tool in python3 Xvfb dbus-run-session dbus-monitor ibus-daemon 
 RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix \
     && useradd --create-home --uid 10002 kcu-coverage
 ENV LIBGL_ALWAYS_SOFTWARE=1
-ENV RUSTUP_TOOLCHAIN=1.97.1 CARGO_HOME=/cov-cargo CARGO_TARGET_DIR=/cov-target \
+ENV RUSTUP_TOOLCHAIN=1.100.1 CARGO_HOME=/cov-cargo CARGO_TARGET_DIR=/cov-target \
     CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 \
     LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH=/usr/local/bin:/usr/local/cargo/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 USER kcu-coverage

@@ -22,10 +22,17 @@ def execution_paths(workspace,output,cohort,code_root=None):
     return result
 
 
+def profile_mounts(out):
+    # 共有ファイルの更新時刻はホスト側の時計になるため、プロセスと同じ時計で記録する。
+    return ['--tmpfs','/artifacts/native-profiles:rw,noexec,nodev,nosuid,uid=10002,gid=10002,size=32m',
+            '--mount','type=bind,src='+out+'/native-profiles,dst=/published-profiles']
+
+
 def focus_argv(image,out,workspace,snapshot,seal,source_sha,code_root=None):
     command=['docker','run','--rm','--pull','never','--network','none','--read-only','--init','--cpus','2','--memory','3g','--pids-limit','256',
         '--user','10002:10002','--mount','type=bind,src='+workspace+',dst=/workspace,readonly',
         '--mount','type=bind,src='+out+',dst=/artifacts',
+        *profile_mounts(out),
         '--mount','type=bind,src='+snapshot+',dst='+str(PurePosixPath(FOCUS_BINARY).parent)+',readonly',
         '--tmpfs','/tmp:rw,nosuid,nodev,mode=1777','--tmpfs','/home/kcu-coverage:rw,nosuid,nodev,uid=10002,gid=10002',
         '--entrypoint','/usr/bin/env',image,'-i','PATH=/usr/local/bin:/usr/bin:/bin','HOME=/home/kcu-coverage',
@@ -45,7 +52,7 @@ def focus_argv(image,out,workspace,snapshot,seal,source_sha,code_root=None):
 
 def stage_argv(stage,paths,image,canonical_workspace,canonical_cargo,*,seal=None,source_sha=None):
     require(paths==execution_paths(paths['workspace'],paths['output'],paths['cohort'],paths.get('code_root')),'native execution path fields differ')
-    require(stage in {'init','fetch','build','probe','focus','export'},'unknown native stage')
+    require(stage in {'init','fetch','build','probe','focus','export','recover'},'unknown native stage')
     if stage=='focus':
         require(isinstance(seal,str) and re.fullmatch('[0-9a-f]{64}',seal)
             and isinstance(source_sha,str) and re.fullmatch('[0-9a-f]{64}',source_sha),'focus source/seal absent')
@@ -54,20 +61,23 @@ def stage_argv(stage,paths,image,canonical_workspace,canonical_cargo,*,seal=None
         return ['docker','run','--rm','--pull','never','--network','none','--cpus','2','--memory','1g','--pids-limit','64',
             '--user','0','--mount','type=volume,src='+paths['target_volume']+',dst=/cov-target',
             '--mount','type=volume,src='+paths['cargo_volume']+',dst=/cov-cargo',image,'chown','-R','10002:10002','/cov-target','/cov-cargo']
-    readonly=',readonly' if stage in {'probe','export'} else ''
+    readonly=',readonly' if stage in {'probe','export','recover'} else ''
     volumes=['--mount','type=volume,src='+paths['target_volume']+',dst=/cov-target'+readonly,
         '--mount','type=volume,src='+paths['cargo_volume']+',dst=/cov-cargo'+readonly]
     shared=['--env','KCU_COVERAGE_CANONICAL_WORKSPACE='+canonical_workspace,'--env','KCU_COVERAGE_CANONICAL_CARGO='+canonical_cargo,
         '--env','KCU_NATIVE_IMAGE_ID='+image,'--mount','type=bind,src='+paths['workspace']+',dst=/workspace,readonly',
         '--mount','type=bind,src='+paths['output']+',dst=/artifacts']
+    if stage=='probe':
+        shared+=profile_mounts(paths['output'])
     if 'code_root' in paths:
         shared+=['--env','KCU_COVERAGE_SUBJECT_ROOT=/workspace','--env','KCU_COVERAGE_CODE_ROOT=/tools',
             '--mount','type=bind,src='+paths['code_root']+'/scripts,dst=/tools/scripts,readonly']
     tails={'fetch':['bash','/workspace/scripts/coverage/native/fetch.sh'],'build':['bash','/workspace/scripts/coverage/native/build.sh'],
         'probe':['bash','/workspace/scripts/screenshot/linux/run-xvfb.sh','python3','/workspace/scripts/coverage/native/probe.py'],
-        'export':['python3','/workspace/scripts/coverage/native/export.py']}
+        'export':['python3','/workspace/scripts/coverage/native/export.py'],
+        'recover':['python3','/workspace/scripts/coverage/native/recover.py']}
     if 'code_root' in paths:tails={key:[value.replace('/workspace/scripts/','/tools/scripts/') for value in values] for key,values in tails.items()}
-    memory,pids={'fetch':('2g','256'),'build':('4g','512'),'probe':('3g','256'),'export':('3g','256')}[stage]
+    memory,pids={'fetch':('2g','256'),'build':('4g','512'),'probe':('3g','256'),'export':('3g','256'),'recover':('2g','128')}[stage]
     return ['docker','run','--rm','--pull','never','--network','bridge' if stage=='fetch' else 'none','--cpus','2',
         '--memory',memory,'--pids-limit',pids,'--user','10002:10002',*volumes,*shared,image,*tails[stage]]
 

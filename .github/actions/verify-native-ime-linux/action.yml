@@ -1,0 +1,155 @@
+name: Verify native IME on Linux
+description: Run the optional repository-native IME diagnostic on Linux ARM
+runs:
+  using: composite
+  steps:
+    - name: Prepare isolated Linux IME artifacts
+      shell: bash
+      run: |
+        mkdir -p "$GITHUB_WORKSPACE/tmp/verification/copilot-ime-acceptance"
+        mkdir -p "$RUNNER_TEMP/kcu-ime-linux"
+    - name: Build repository-owned Linux IME images
+      id: linux-images
+      continue-on-error: true
+      shell: bash
+      run: |
+        set -o pipefail
+        docker build --platform linux/arm64 \
+          --file scripts/screenshot/linux/Dockerfile \
+          --tag kcu-screenshot-linux-arm64:local \
+          scripts/screenshot/linux \
+          2>&1 | tee "$RUNNER_TEMP/kcu-ime-linux/docker-screenshot-build.log"
+        docker build --platform linux/arm64 \
+          --file scripts/manual-ui/ime/Dockerfile \
+          --tag kcu-ime-linux-arm64:local \
+          scripts/manual-ui/ime \
+          2>&1 | tee "$RUNNER_TEMP/kcu-ime-linux/docker-ime-build.log"
+    - name: Build current native hosts in isolated target volume
+      id: linux-build
+      if: steps.linux-images.outcome == 'success'
+      continue-on-error: true
+      shell: bash
+      env:
+        CARGO_BUILD_JOBS: 2
+        CARGO_INCREMENTAL: 0
+        CARGO_PROFILE_DEV_DEBUG: 0
+        CARGO_PROFILE_RELEASE_DEBUG: 0
+        CARGO_TARGET_DIR: /target
+      run: |
+        build_dir="$RUNNER_TEMP/kcu-ime-linux"
+        mkdir -p "$build_dir"
+        printf '%s\n' "${GITHUB_SHA}" > "$build_dir/head.txt"
+        docker volume create kcu-v010-linux-target
+        docker volume create kcu-v010-linux-registry
+        build_hosts() {
+          docker run --rm --platform linux/arm64 \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/workspace,readonly" \
+            --mount "type=bind,src=$build_dir,dst=/artifacts" \
+            --mount type=volume,src=kcu-v010-linux-target,dst=/target \
+            --mount type=volume,src=kcu-v010-linux-registry,dst=/usr/local/cargo/registry \
+            --workdir /workspace \
+            --env CARGO_TARGET_DIR=/target --env CARGO_INCREMENTAL=0 \
+            --env CARGO_PROFILE_DEV_DEBUG=0 --env CARGO_PROFILE_RELEASE_DEBUG=0 \
+            --env CARGO_BUILD_JOBS=2 kcu-screenshot-linux-arm64:local \
+            bash -lc 'export PATH=/usr/local/cargo/bin:/usr/local/rustup/toolchains/1.100.1-aarch64-unknown-linux-gnu/bin:$PATH; \
+              nice -n 10 cargo build --locked --release --manifest-path tools/manual-host-egui/Cargo.toml && \
+              nice -n 10 cargo build --locked --release --manifest-path tools/manual-host-floem/Cargo.toml && \
+              nice -n 10 cargo build --locked --release --manifest-path tools/manual-host-gpui/Cargo.toml && \
+              sha256sum /target/release/manual-host-egui /target/release/manual-host-floem /target/release/manual-host-gpui > /artifacts/native-host-binary-sha256.txt && \
+              cargo tree --locked --manifest-path tools/manual-host-floem/Cargo.toml --edges features --invert floem > /artifacts/floem-selected-feature-tree.txt'
+        }
+        {
+          printf 'GITHUB_WORKSPACE=%q\n' "$GITHUB_WORKSPACE"
+          printf 'build_dir=%q\n' "$build_dir"
+          printf 'CARGO_BUILD_JOBS=%q\n' "$CARGO_BUILD_JOBS"
+          printf 'CARGO_INCREMENTAL=%q\n' "$CARGO_INCREMENTAL"
+          printf 'CARGO_PROFILE_DEV_DEBUG=%q\n' "$CARGO_PROFILE_DEV_DEBUG"
+          printf 'CARGO_PROFILE_RELEASE_DEBUG=%q\n' "$CARGO_PROFILE_RELEASE_DEBUG"
+          printf 'CARGO_TARGET_DIR=%q\n' "$CARGO_TARGET_DIR"
+          declare -f build_hosts
+          printf "build_hosts\n"
+        } > "$build_dir/build-command.txt"
+        set -o pipefail
+        if build_hosts 2>&1 | tee "$build_dir/build.log"; then
+          build_status=0
+        else
+          build_status=${PIPESTATUS[0]}
+        fi
+        printf 'build_exit=%d\n' "$build_status" >> "$build_dir/build-command.txt"
+        exit "$build_status"
+    - name: Run isolated real IBus and Mozc acceptance
+      id: linux-ime
+      if: steps.linux-build.outcome == 'success'
+      continue-on-error: true
+      shell: bash
+      run: |
+        artifact_dir="$GITHUB_WORKSPACE/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${GITHUB_RUN_ID}"
+        python3 scripts/manual-ui/ime/run-background.py "$artifact_dir"
+    - name: Preserve Linux build provenance
+      if: always()
+      shell: bash
+      run: |
+        artifact_dir="$GITHUB_WORKSPACE/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${GITHUB_RUN_ID}"
+        build_dir="$RUNNER_TEMP/kcu-ime-linux"
+        mkdir -p "$artifact_dir"
+        for file in head.txt build-command.txt build.log docker-screenshot-build.log docker-ime-build.log native-host-binary-sha256.txt floem-selected-feature-tree.txt; do
+          if [[ -f "$build_dir/$file" ]]; then
+            cp "$build_dir/$file" "$artifact_dir/$file"
+          fi
+        done
+    - name: Report Linux machine contract result
+      if: always()
+      shell: bash
+      run: |
+        artifact_dir="$GITHUB_WORKSPACE/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${GITHUB_RUN_ID}"
+        {
+          echo '### Linux real IME machine result'
+          echo 'This job reports the isolated IBus/Mozc and host trace contract only; PNG visual acceptance remains pending agent visual review.'
+          if [[ -f "$artifact_dir/result.json" ]]; then
+            cat "$artifact_dir/result.json"
+          else
+            echo 'result.json was not produced.'
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+    - name: Export and clean isolated target volume
+      id: linux-cleanup
+      if: always()
+      continue-on-error: true
+      shell: bash
+      run: |
+        artifact_dir="$GITHUB_WORKSPACE/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${GITHUB_RUN_ID}"
+        mkdir -p "$artifact_dir/native-target"
+        partial_flag=()
+        if [[ "${{ steps.linux-build.outcome }}" != success ]]; then
+          partial_flag+=(--partial)
+        fi
+        python3 -B scripts/verification/legacy_native.py \
+          --target kcu-v010-linux-target \
+          --output "$artifact_dir/native-target/ime" \
+          --cleanup-json "$artifact_dir/cleanup.json" \
+          "${partial_flag[@]}"
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: native-ime-linux-${{ github.sha }}-${{ github.run_id }}
+        # run-background.pyの受入証跡はartifact直下に出力される。
+        # hostごとの*-stateにはprivateな0600 session fileがあるため、
+        # ownership/modeを変更せずupload対象から除外する。
+        path: |
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/*.png
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/*.json
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/*.jsonl
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/*.log
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/*.txt
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/*.textproto
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/cleanup.json
+          ${{ github.workspace }}/tmp/verification/copilot-ime-acceptance/ime-linux-vello-native22-${{ github.run_id }}/native-target/**
+        if-no-files-found: error
+    - name: Enforce Linux machine contract status
+      if: always()
+      shell: bash
+      run: |
+        if [[ "${{ steps.linux-images.outcome }}" != success || "${{ steps.linux-build.outcome }}" != success || "${{ steps.linux-ime.outcome }}" != success || "${{ steps.linux-cleanup.outcome }}" != success ]]; then
+          echo 'Linux real IME build or machine contract failed.' >&2
+          exit 1
+        fi

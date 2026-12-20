@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import subprocess
 from artifacts import InvalidEvidence,artifact
-from measurement_v2 import complete_mac,TRACE0
+from measurement_v2 import complete_mac,TRACE0,TRACE1
 from coverage_data import strict_gate
 from unit_measurement_v2 import complete_fixture
 from tool_authority import ToolAuthority
@@ -16,9 +16,23 @@ from tool_authority import ToolAuthority
 class MeasurementV2Tests(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
-        self.root=Path(temporary.name);self.f,self.run,self.capture=complete_fixture(self.root)
+        self.root=Path(temporary.name).resolve();self.f,self.run,self.capture=complete_fixture(self.root)
 
     def validate(self):return complete_mac(self.f.anchor)
+
+    def test_trace_runs_preserve_workspace_feature_unification(self):
+        from capture import TRACE1 as capture_trace
+        self.assertEqual(TRACE1,capture_trace)
+        self.assertEqual(TRACE1,[*TRACE0,'--lib'])
+        self.assertIn('--workspace',TRACE1)
+        self.assertNotIn('-p',TRACE1)
+        command=self.run['commands']['trace1']['argv']
+        command.remove('--workspace')
+        command.extend(['-p','katana-chat-ui-gpui'])
+        self.write()
+        with self.assertRaises(InvalidEvidence):
+            self.validate()
+
     def write(self):
         self.capture['run']=self.f.file('measurement-run-v2.json',self.run)
         self.f.anchor['baseline']['capture']=self.f.file('measurement-capture-v2.json',self.capture)
@@ -63,13 +77,37 @@ class MeasurementV2Tests(unittest.TestCase):
         self.write()
         with self.assertRaises(InvalidEvidence):self.validate()
 
+    def test_target_parent_receipt_must_be_complete_and_bound_to_command_records(self):
+        original=deepcopy(self.run)
+        for kind in ('missing','parent','command'):
+            self.run=deepcopy(original)
+            if kind=='missing':self.run.pop('targets')
+            elif kind=='parent':self.run['targets']['parent']='/UNIT/forged-target'
+            else:
+                records=deepcopy(self.run['targets']['commands'])
+                records['target-parent-init']['argv'][-1]='/UNIT/forged-target'
+                self.run['targets']['commands']=records
+            self.write()
+            with self.subTest(kind=kind),self.assertRaises(InvalidEvidence):self.validate()
+
+    def test_measurement_commands_require_leaf_target_and_initialization_timing(self):
+        original=deepcopy(self.run)
+        for kind in ('target','timing'):
+            self.run=deepcopy(original)
+            if kind=='target':self.run['commands']['trace0']['environment']['CARGO_TARGET_DIR']='/UNIT/forged-target'
+            else:
+                for records in (self.run['commands'],self.run['targets']['commands']):
+                    records['target-leaf-init']['started_at']=records['target-parent-init']['finished_at']-1
+            self.write()
+            with self.subTest(kind=kind),self.assertRaises(InvalidEvidence):self.validate()
+
 
 class InstalledToolAuthorityTests(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
-        self.root=Path(temporary.name);self.paths={name:self.root/binary for name,binary in [('llvm_cov','llvm-cov'),('llvm_profdata','llvm-profdata')]}
+        self.root=Path(temporary.name).resolve();self.paths={name:self.root/binary for name,binary in [('llvm_cov','llvm-cov'),('llvm_profdata','llvm-profdata')]}
         for path in self.paths.values():path.write_bytes(b'UNIT Linux executable, never run');path.chmod(0o755)
-        self.versions={name:'LLVM 22.1.6-rust-1.97.1-stable\nDefault target: UNIT-linux' for name in self.paths}
+        self.versions={name:'LLVM 23.1.5-rust-1.100.1-stable\nDefault target: UNIT-linux' for name in self.paths}
 
     def test_cross_os_tool_bytes_are_independent_and_fixed_per_job(self):
         cap=ToolAuthority(self.paths,self.versions,'UNIT-linux');cap.verify()

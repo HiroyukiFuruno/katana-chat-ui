@@ -11,6 +11,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[4]
 sys.path[:0]=[str(ROOT/"scripts/coverage"),str(ROOT/"scripts/coverage/matrix"),str(ROOT/"scripts/coverage/native")]
 from native_roles import FOCUS_BINARY,FOCUS_CASES
+from native.profile_output import persist_profiles
 from artifacts import require
 import shutil
 
@@ -18,73 +19,21 @@ OUT = Path("/artifacts")
 shared.OUT = OUT
 TITLE = "^KCU isolated focus probe attempt2$"
 BLUR = "^KCU isolated blur target attempt2$"
-SOURCE = "floem-kuc-runtime-frame"
+from support_probe import stop_child
+from focus.observations import (
+    SOURCE, run, logs, entries, window, click, geometry, fresh_marked,
+    latest_clear_contract, text_input,
+)
 
-def run(*argv):
-    return shared.run(*argv)
 
-def logs(path):
-    records=[]
-    for line in path.read_text().splitlines(keepends=True):
-        if not line.endswith("\n"): continue
-        if line.startswith("FOCUS_PROBE "):
-            item=json.loads(line[len("FOCUS_PROBE "):])
-            if set(item) != {"kind","at","value"}: raise ValueError("observer fields")
-            if type(item["at"]) not in (int,float) or not __import__("math").isfinite(item["at"]): raise ValueError("observer time")
-            records.append(item)
-    return records
 
-def entries(path, kind):
-    return [r for r in logs(path) if r["kind"] == kind]
 
-def window(title):
-    p = shared.command(["xdotool", "search", "--onlyvisible", "--name", title], check=False)
-    return p.stdout.strip().splitlines()[-1] if p.returncode == 0 and p.stdout.strip() else None
 
-def click(win, x, y):
-    shared.command(["xdotool", "mousemove", "--window", win, str(int(x)), str(int(y)), "click", "1"], check=True)
 
-def geometry(win):
-    return dict(line.split("=", 1) for line in run("xdotool", "getwindowgeometry", "--shell", win).splitlines())
 
-def fresh_marked(log, fence_seq, fence_time, marked):
-    latest = next((r for r in reversed(shared.state_events(log)) if r["source"] == SOURCE),None)
-    if latest and latest["seq"] > fence_seq and latest["observed_at"] >= fence_time and latest["marked"] is marked:
-        return latest
-    return None
 
-def latest_clear_contract(log, seq, callback_at):
-    frame = fresh_marked(log,seq,callback_at,False)
-    if frame is None: raise AssertionError("latest frame is not fresh marked=false after SDK callback")
-    if [r["value"] for r in entries(log,"draft")] != ["日本語"]: raise AssertionError("focus transition changed draft")
-    if entries(log,"typed-action"): raise AssertionError("unexpected typed action/Submit")
-    return frame
 
-def text_input(text):
-    shared.command(["xdotool", "type", "--clearmodifiers", "--delay", "60", text], check=True)
 
-def stop_child(process):
-    record = {"poll_before_terminate":process.poll(),"terminate_attempted":False,"kill_attempted":False,"reaped":False}
-    if record["poll_before_terminate"] is None:
-        record["terminate_attempted"] = True
-        try: process.terminate()
-        except (OSError,ProcessLookupError) as error: record["terminate_error"] = str(error)
-    try:
-        process.wait(timeout=10)
-        record["reaped"] = True
-    except subprocess.TimeoutExpired:
-        record["poll_before_kill"] = process.poll()
-        if record["poll_before_kill"] is None:
-            record["kill_attempted"] = True
-            try: process.kill()
-            except (OSError,ProcessLookupError) as error: record["kill_error"] = str(error)
-        try:
-            process.wait(timeout=10)
-            record["reaped"] = True
-        except subprocess.TimeoutExpired: record["unreaped"] = True
-    record["returncode"] = process.returncode
-    record["natural_exit_proof"] = False
-    return record
 
 def case_environment(kind):
     require(kind in FOCUS_CASES and os.environ.get('LLVM_PROFILE_FILE')=='/artifacts/native-profiles/focus-%p-%m.profraw',
@@ -128,12 +77,8 @@ def case(kind):
             result["real_view_bounds"] = bounds
             result["expected_composer"] = expected
             chat = next(r["value"] for r in reversed(bounds) if r["value"]["name"] == "chat")
-            if (chat["x1"]-chat["x0"], chat["y1"]-chat["y0"]) != (1280,836):
-                raise AssertionError("layout/physical pixel mapping unresolved; refuse input")
-            x = expected["x"] + min(expected["width"]/2, 200)
-            y = expected["chat_top"] + expected["y"] + expected["height"]/2
-            assert 0 <= x < 1280 and 64 <= y < 900
-            result["input_point"] = {"x":x,"y":y,"basis":"public standalone model measurement + observed chat dimensions; native callback validates focus"}
+            x,y = shared.view_input_point(chat,expected,measured)
+            result["input_point"] = {"x":x,"y":y,"basis":"public standalone composer + compute-layout window origin; native callback validates focus"}
             safe_input = True
             shared.command(["xdotool", "windowactivate", "--sync", win], check=True)
             click(win,x,y)
@@ -248,5 +193,6 @@ if __name__ == "__main__":
             'finished_at':max(r['finished_at'] for r in results),'binary_sha256':digest,'object_sha256':digest,
             'object':str(saved),'runtime_image_id':os.environ['KCU_NATIVE_IMAGE_ID'],
             'profiles':[p for r in results for p in r['profiles']],'cases':results}
+        persist_profiles([probe])
         (OUT/'focus-probe-result.json').write_text(json.dumps(probe,ensure_ascii=False,indent=2)+'\n')
     raise SystemExit(0 if passed else 1)

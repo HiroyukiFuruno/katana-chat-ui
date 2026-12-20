@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 from artifacts import InvalidEvidence
 from native import clipboard_contract as clipboard
+from native.focus import support_probe
 from native_contract import clipboard_case
 from test_clipboard_contract import Shared
 import test_native_roles as native_role_tests
@@ -24,10 +25,25 @@ def receipt():
         'quit_observations':[],'after_frame':{'source':'floem-kuc-runtime-frame','seq':3,'marked':False,'observed_at':4}}
     value['latest_frame']=deepcopy(value['after_frame'])
     return {'started_at':0,'finished_at':6,'clipboard_noowner':value,'input_point':{'x':100,'y':264},
-        'real_view_bounds':[{'value':{'name':'chat','layout_x0':0,'layout_y0':64}}]}
+        'window_geometry':{'WIDTH':'1280','HEIGHT':'900'},'expected_composer':{'x':0,'y':156,'width':200,'height':88},
+        'real_view_bounds':[{'value':{'name':'chat','geometry_source':'compute-layout-window-origin',
+            'x0':0,'y0':0,'x1':1280,'y1':836,'layout_x0':0,'layout_y0':64,'layout_x1':1280,'layout_y1':900}}]}
 
 
 class PointerFreshTests(unittest.TestCase):
+    def test_window_point_uses_current_ancestor_origin_and_rejects_resize_bounds(self):
+        chat={'geometry_source':'compute-layout-window-origin','x0':0,'y0':0,'x1':1280,'y1':836,
+            'layout_x0':0,'layout_y0':64,'layout_x1':1280,'layout_y1':900}
+        composer={'x':360,'y':680,'width':560,'height':88}
+        window={'WIDTH':'1280','HEIGHT':'900'}
+        self.assertEqual(support_probe.view_input_point(chat,composer,window),(560,788))
+        shifted=dict(chat,layout_x0=11,layout_y0=96,layout_x1=1291,layout_y1=932)
+        self.assertEqual(support_probe.view_input_point(shifted,composer,window),(571,820))
+        for changed in (dict(chat,geometry_source='on-resize-layout-rect'),
+            dict(chat,layout_x1=0,layout_y1=0),dict(chat,layout_y0=float('nan'))):
+            with self.subTest(changed=changed),self.assertRaises((ValueError,RuntimeError)):
+                support_probe.view_input_point(changed,composer,window)
+
     def probe(self,shared,observed):
         with patch.object(clipboard.time,'time',return_value=15):
             return clipboard.probe('55',None,Path('/UNIT/log'),100,200,shared,shared.entries,shared.fresh,
@@ -90,6 +106,21 @@ class PointerFreshTests(unittest.TestCase):
         case=receipt();value=case['clipboard_noowner']
         value['pointer_window_point']['x']+=50;value['pointer_view_origin']['x']+=20;value['pointer_ack']['value']['x']+=30
         with self.assertRaises(InvalidEvidence):clipboard_case(case)
+        case=receipt();case['real_view_bounds'][0]['value']['geometry_source']='on-resize-layout-rect'
+        with self.assertRaises(InvalidEvidence):clipboard_case(case)
+
+    def test_receiver_recomputes_full_geometry_and_public_composer_target(self):
+        clipboard_case(receipt())
+        for field in ('x0','y0','x1','y1','layout_x0','layout_y0','layout_x1','layout_y1'):
+            case=receipt();case['real_view_bounds'][0]['value'][field]=float('nan')
+            with self.subTest(field=field),self.assertRaises(InvalidEvidence):clipboard_case(case)
+        mutations=[lambda c:c.pop('expected_composer'),lambda c:c['expected_composer'].update(height=0),
+            lambda c:c['expected_composer'].update(y=900),lambda c:c['window_geometry'].update(WIDTH='900'),
+            lambda c:c['real_view_bounds'][0]['value'].update(layout_x1=0),
+            lambda c:c['input_point'].update(x=101)]
+        for change in mutations:
+            case=receipt();change(case)
+            with self.subTest(change=change),self.assertRaises(InvalidEvidence):clipboard_case(case)
 
     def test_atomic_snapshot_keeps_existing_strict_trace_parser(self):
         import json

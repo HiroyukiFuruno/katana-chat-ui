@@ -1,0 +1,10 @@
+name: Rust quality setup
+description: Install the shared stable Rust quality tools
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@1.100.1
+      with:
+        components: clippy, rustfmt
+    - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@just

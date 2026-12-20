@@ -7,7 +7,7 @@ while IFS= read -r git_env; do
   unset "${git_env}"
 done < <(compgen -A variable GIT_)
 
-repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+repo_root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 guard="${repo_root}/scripts/release/verify-release-source.sh"
 mkdir -p "${repo_root}/tmp/verification"
 fixture="$(mktemp -d "${repo_root}/tmp/verification/release-source-fixture.XXXXXX")"

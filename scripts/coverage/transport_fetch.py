@@ -35,12 +35,12 @@ def download_archive(client, artifact_id, destination, expected_sha, *, expected
         "Authorization": "Bearer " + client.token, "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28"}, method="GET")
     try:
-        urllib.request.build_opener(NoRedirect).open(request, timeout=30)
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=30):
+            require(False, "archive redirect absent")
     except urllib.error.HTTPError as redirect:
-        require(redirect.code == 302, "archive did not return the primary API redirect")
-        location = redirect.headers["Location"]
-    else:
-        require(False, "archive redirect absent")
+        with redirect:
+            require(redirect.code == 302, "archive did not return the primary API redirect")
+            location = redirect.headers["Location"]
     parsed = urllib.parse.urlsplit(location)
     require(parsed.scheme == "https" and not parsed.username and not parsed.password
             and parsed.port in (None, 443) and parsed.hostname

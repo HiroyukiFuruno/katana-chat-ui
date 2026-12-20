@@ -1,0 +1,35 @@
+name: Validate change scope
+on:
+  workflow_call:
+    outputs:
+      scope:
+        value: ${{ jobs.validation-scope.outputs.scope }}
+permissions:
+  contents: read
+jobs:
+  validation-scope:
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/hooks/test_docs_scope.py
+      - id: scope
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          scope=full
+          if [[ "$HEAD_REF" != release/* ]] && git show "$BASE:scripts/hooks/docs_scope.py" > "$RUNNER_TEMP/docs-scope.py" 2>/dev/null; then
+            scope="$(python3 "$RUNNER_TEMP/docs-scope.py" classify --base "$BASE" --head "$HEAD")"
+            if [[ "$scope" == documentation ]]; then
+              python3 "$RUNNER_TEMP/docs-scope.py" validate --base "$BASE" --head "$HEAD"
+            else
+              scope=full
+            fi
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"

@@ -13,12 +13,13 @@ from coverage_data import strict_gate,same_measurement
 from cargo_gate import cli_threshold
 from capture import TRACE0,TRACE1,MAC_GATE
 from capture_bundle import export_argv
+from measurement_v2 import TARGET_COMMANDS,target_commands,target_execution_order
 from plan import COMPILER,captured_sets,original_ignore
 from source_scope import workspace_sources
 from io_paths import io_operation,IdentityIO
 from directory_io import existing_directory
 
-COMMANDS={'rustc','cargo-llvm-cov','metadata','trace0','trace1','mac-gate','json','llvm_cov','llvm_profdata'}
+COMMANDS={'rustc','cargo-llvm-cov','metadata','trace0','trace1','mac-gate','json','llvm_cov','llvm_profdata',*TARGET_COMMANDS}
 
 
 @io_operation
@@ -35,18 +36,23 @@ def facts(model,invocation,*,io=None):
     output=Path(call['measurement_output'])
     require(call['argv'][1:]==['-B',str(root/'scripts/coverage/capture.py'),'--output',str(output)],'Mac capture process argv differs')
     require(model['baseline']['json']['path']==str(output/'coverage.json'),'Mac original JSON is not the exact report output')
+    require(run['output']==str(output),'Mac run/invocation output differs')
     for stream in ('stdout','stderr'):check_artifact(call[stream],io=io)
     require(not check_artifact(call['stderr'],io=io).read_bytes(),'unexpected capture process stderr/error')
     require(model['source_snapshot']==run['source_snapshot'] and run['workspace_metadata']==model['workspace_metadata'],'Mac source/metadata binding differs')
     check_artifact(run['cargo_llvm_cov_binary'],io=io)
+    require(set(commands)==COMMANDS,'Mac complete command graph missing/extra')
+    targets,target_init=target_commands(run,root)
+    require(list(commands)[:2]==list(TARGET_COMMANDS),'Mac target initialization is not first')
+    target_execution_order(commands)
     snapshot=check_sources(model,model['expected']['source_count'],io=io)
     require(checked_json(run['source_after'],io=io)==snapshot and {n for n in snapshot if n.endswith('Cargo.lock')}==LOCKS,'Mac source/locks changed')
     require(source_modes(root,snapshot,io=io)==checked_json(run['source_modes'],io=io),'Mac source modes changed')
     scope=workspace_sources(model,snapshot,model['workspace_manifests'],io=io)
     require(set(scope['members'])=={str(root/member) for member in MEMBERS},'Mac full member scope differs')
-    require(set(commands)==COMMANDS,'Mac complete command graph missing/extra')
     guard=[str(root/'scripts/maintenance/cargo-guard'),'run','--','cargo']
     expected={'rustc':['rustc','-vV'],'cargo-llvm-cov':['cargo','llvm-cov','--version'],
+        **target_init,
         'metadata':guard+['metadata','--locked','--all-features','--no-deps','--format-version','1'],
         'trace0':guard+TRACE0,'trace1':guard+TRACE1,'mac-gate':guard+MAC_GATE,
         'json':guard+['llvm-cov','report','--json','--output-path',str(output/'coverage.json'),'--verbose'],
@@ -56,18 +62,23 @@ def facts(model,invocation,*,io=None):
         require(command['exit'] in ((0,1) if name=='mac-gate' else (0,)),'Mac execution failed: '+name)
         for stream in ('stdout','stderr'):check_artifact(command[stream],io=io)
         environment=command['environment']
-        require(environment['RUSTFLAGS']=='-D warnings' and environment['RUSTUP_TOOLCHAIN']=='1.97.1'
+        if name in TARGET_COMMANDS:
+            expected_target=targets['parent_selected'] if name=='target-parent-init' else targets['leaf']
+            require(environment['CARGO_TARGET_DIR']==expected_target,'Mac target initializer environment differs')
+            continue
+        require(environment['CARGO_TARGET_DIR']==targets['leaf'],'Mac measurement target differs')
+        require(environment['RUSTFLAGS']=='-D warnings' and environment['RUSTUP_TOOLCHAIN']=='1.100.1'
             and all(environment.get(key) is None for key in ('CARGO_ENCODED_RUSTFLAGS','RUSTC_WRAPPER','RUSTC_WORKSPACE_WRAPPER')),'Mac execution flags differ')
         if name in ('trace0','trace1'):require(environment['KCU_IME_STATE_TRACE']==name[-1],'Mac trace execution missing')
         if name.startswith('llvm_'):require(not check_artifact(command['stderr'],io=io).read_bytes(),'Mac LLVM diagnostics')
     rustc=check_artifact(commands['rustc']['stdout'],io=io).read_text()
     require(all(label+': '+COMPILER[key] in rustc for label,key in [('release','release'),('commit-hash','commit'),('LLVM version','llvm')]),'Mac compiler output differs')
-    require('cargo-llvm-cov 0.9.1' in check_artifact(commands['cargo-llvm-cov']['stdout'],io=io).read_text(),'Mac cargo tool differs')
+    require('cargo-llvm-cov 0.9.4' in check_artifact(commands['cargo-llvm-cov']['stdout'],io=io).read_text(),'Mac cargo tool differs')
     require(export_argv(commands['json'],io=io)==capture['original_export_argv'],'Mac export invocation differs')
     for name,record in model['tools'].items():
         check_artifact(record,io=io)
         require(check_artifact(commands[name]['stdout'],io=io).read_text()==model['tool_versions'][name]
-            and '22.1.6-rust-1.97.1-stable' in model['tool_versions'][name],'Mac official LLVM version differs')
+            and '23.1.5-rust-1.100.1-stable' in model['tool_versions'][name],'Mac official LLVM version differs')
     objects,raws,indexed=captured_sets(capture,model['expected'])
     require(original_ignore(capture,str(root),model['expected'])==model['ignore_filename_regex'],'Mac ignore differs from actual original export')
     for record in objects+raws+indexed:check_artifact(record,io=io)

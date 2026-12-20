@@ -8,7 +8,7 @@ from common import sha256
 from directory_io import existing_directory
 from native_contract import image_id
 
-BASE='rust:1.97.1-bookworm'
+BASE='rust:1.100.1-bookworm'
 
 
 def build_image(workspace,staging,source_snapshot):

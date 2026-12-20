@@ -23,7 +23,7 @@ native producerの`evidence`は`[{"path":".../run-manifest.json","sha256":"..."}
 
 全実行のstdout/stderr/argv/exit/SHAを残す。`--debuginfod=false`と空のbuild-ID search directoryを指定し、明示objects以外の自動取得に依存しない。`--dump`はLLVM22でJSON stdoutの前にInstantiationGroup診断を出すため最終JSON exportには使わない。stderrはwarningを含め全て失敗とする。
 
-元cargo JSONの`cargo_llvm_cov`付加metadata(version0.9.1/manifest_path)とpercent表示差だけは公式再現比較から分ける。全整数値・mappingを維持する。非空MCDC/expansion等の現validatorが解釈できない形式は省略せずexit2（対応実装と回帰が必要）。
+元cargo JSONの`cargo_llvm_cov`付加metadata(version0.9.1/manifest_path)とpercent表示差だけは公式再現比較から分ける。ここでの0.9.1/LLVM22は保存済みv2履歴入力の記述であり、現在の実行toolchainはRust1.100.1/LLVM23.1.5/cargo-llvm-cov0.9.4を使う。全整数値・mappingを維持する。非空MCDC/expansion等の現validatorが解釈できない形式は省略せずexit2（対応実装と回帰が必要）。
 
 このCLIの入力plan SHAはreview対象を固定するものであり、自己申告manifestを実行証明へ昇格する署名ではない。元Macには旧個別PID/exitの完全な実行manifestがないという制約を残す。新nativeでは実nested証拠全体を検査する。
 
@@ -43,6 +43,10 @@ profile名に複数hashがある場合、JSONにhashがないため余剰未消�
 
 `#[path]`由来の`..`はownership/source SHA照合時だけlexical canonical pathと実path解決一致を検査する。実source SHAが一致しなければ拒否する。公式JSON filename/function/regionを改名したりcountsを変更したりしない。scope内の曖昧な複数file aliasも非0とする。
 
+
+## LLVM 23 の raw レコード
+
+単一の profraw 内で同名・同 hash のカウンターが複数出現した場合、当該ファイル単体を公式 llvm-profdata で indexed 化する。全出現を含むカウンターの整数和と公式結果の完全一致を要求する。異なる長さ、桁あふれ、欠落、indexed 内の重複は拒否する。入力ファイルは変更せず、producer 全体と matrix の照合も別途行う。
 
 ## 同shape function重複の拒否（独立review P2修正）
 

@@ -74,6 +74,9 @@ class EngineFixture:
             name=str(i).zfill(4)+'.png';record=f.file('native/storybook-interactive-frames/'+name,'UNIT PNG bytes, not a real capture')
             frames.append({'path':'/artifacts/storybook-interactive-frames/'+name,'sha256':record['sha256'],'width':1280,'height':900,'colors':2,'signature':'UNIT stable'})
         live['lifecycle']={'timeout_seconds':30,'normal_close':True,'exit':0,'close':{'protocol':'WM_DELETE_WINDOW','delivered':True,'pid':live['pid']},'paint_observations':frames}
+        probe=f.file('native/storybook-presentation-probes/0000.png','UNIT first presentation')
+        live['lifecycle']['presentation_probes']=[dict(frames[0],
+            path='/artifacts/storybook-presentation-probes/0000.png',sha256=probe['sha256'])]
         story.update(argv=[story['argv'][0]],cases=[smoke,live],profiles=smoke['profiles']+live['profiles'])
         put('storybook-probe-result.json',story);self.producer['profiles'].append(new)
         indexed=Path(self.producer['auxiliary_profiles'][0]['path']);indexed.write_text('UNIT_PROFILE:6');self.producer['auxiliary_profiles']=[artifact(indexed)]
@@ -81,7 +84,10 @@ class EngineFixture:
         for case in focused['cases']:
             start=case['started_at']
             case['input_point']={'x':100,'y':264}
-            case['real_view_bounds']=[{'value':{'name':'chat','layout_x0':0,'layout_y0':64}}]
+            case['window_geometry']={'WIDTH':'1280','HEIGHT':'900'}
+            case['expected_composer']={'x':0,'y':156,'width':200,'height':88}
+            case['real_view_bounds']=[{'value':{'name':'chat','geometry_source':'compute-layout-window-origin',
+                'x0':0,'y0':0,'x1':1280,'y1':836,'layout_x0':0,'layout_y0':64,'layout_x1':1280,'layout_y1':900}}]
             query={'selection':'CLIPBOARD','owner':0,'display':':99','observed_at':start+0.1}
             case['clipboard_noowner']={'selection':'CLIPBOARD','before':query,'after':dict(query,observed_at=start+0.4),
                 'key':'ctrl+v','input_fence':start+0.2,'key_finished_at':start+0.21,
@@ -110,13 +116,16 @@ class EngineFixture:
             return subprocess.CompletedProcess(argv,0,text,'')
         if argv==['rustc','--print','sysroot']:return subprocess.CompletedProcess(argv,0,str(self.sysroot)+'\n','')
         if str(argv[0]).startswith(str(self.linux_bin)) and argv[1:]==['--version']:
-            text='UNIT LLVM 22.1.6-rust-1.97.1-stable\nDefault target: UNIT-linux\n'
+            text='UNIT LLVM 23.1.5-rust-1.100.1-stable\nDefault target: UNIT-linux\n'
             stream=kwargs.get('stdout')
             if hasattr(stream,'write'):stream.write(text.encode());return subprocess.CompletedProcess(argv,0)
             return subprocess.CompletedProcess(argv,0,text,'')
         if argv[0]=='/usr/bin/git':return self.git.run(argv,**kwargs)
         if argv[0]=='git':
             if argv[1:]==['rev-parse','HEAD']:out=self.git.head+'\n'
+            elif argv[1:]==['ls-files','--deleted','-z']:
+                missing=[name for name in sorted(self.f.snapshot) if not (self.f.workspace/name).exists()]
+                out=''.join(name+'\0' for name in missing)
             elif argv[1:]==['ls-files','--cached','--others','--exclude-standard','-z']:out='\0'.join(sorted(self.f.snapshot))+'\0'
             else:raise AssertionError('unexpected UNIT basic Git command')
             return subprocess.CompletedProcess(argv,0,out if kwargs.get('text') else out.encode(),b'')

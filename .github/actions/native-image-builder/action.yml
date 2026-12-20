@@ -1,0 +1,24 @@
+name: Fixed native image builder
+description: Configure the pinned Buildx builder used by native coverage
+outputs:
+  name:
+    description: Name of the configured Buildx builder
+    value: ${{ steps.setup-buildx.outputs.name }}
+runs:
+  using: composite
+  steps:
+    - name: Set up fixed native image builder
+      id: setup-buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      with:
+        version: v0.39.1
+        driver: docker-container
+        driver-opts: |
+          image=moby/buildkit:v0.35.1
+          cpu-period=100000
+          cpu-quota=200000
+          memory=4g
+          default-load=true
+        use: false
+        buildkitd-flags: --oci-worker=true --containerd-worker=false
+        cleanup: true

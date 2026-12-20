@@ -23,18 +23,23 @@ class UnitOpener:
         self.redirect = redirect
         self.payload = payload
         self.requests = []
+        self.responses = []
     def open(self, request, **kwargs):
         self.requests.append(request)
         if self.redirect:
-            raise urllib.error.HTTPError(request.full_url, 302, "Found", {"Location": self.redirect}, None)
-        return UnitResponse(self.payload)
+            response = urllib.error.HTTPError(request.full_url, 302, "Found", {"Location": self.redirect}, io.BytesIO())
+            self.responses.append(response)
+            raise response
+        response = UnitResponse(self.payload)
+        self.responses.append(response)
+        return response
 
 
 class ArchiveTransportUnitTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
-        self.root = Path(self.directory.name)
+        self.root = Path(self.directory.name).resolve()
 
     def test_api_redirect_drops_authorization_on_digest_checked_storage_get(self):
         api = UnitOpener("https://unit.blob.core.windows.net/signed?UNIT=1")
@@ -56,6 +61,21 @@ class ArchiveTransportUnitTests(unittest.TestCase):
         with patch("transport_fetch.urllib.request.build_opener", side_effect=[
              UnitOpener("https://unit.blob.core.windows.net/x"), UnitOpener()]), self.assertRaises(InvalidEvidence):
             download_archive(type("Client", (), {"token": "UNIT"})(), 50, self.root / "mismatch.zip", "0" * 64)
+
+    def test_primary_http_response_is_closed_on_success_or_refusal(self):
+        for index, location in enumerate(("https://unit.blob.core.windows.net/signed", "https://evil.invalid/x", None)):
+            with self.subTest(location=location):
+                api, storage = UnitOpener(location), UnitOpener()
+                with patch("transport_fetch.urllib.request.build_opener", side_effect=[api, storage]):
+                    if index == 0:
+                        download_archive(type("Client", (), {"token": "UNIT"})(), 50,
+                                         self.root / "closed.zip", hashlib.sha256(storage.payload).hexdigest())
+                    else:
+                        with self.assertRaises(InvalidEvidence):
+                            download_archive(type("Client", (), {"token": "UNIT"})(), 50,
+                                             self.root / "refused.zip", "0" * 64)
+                self.addCleanup(api.responses[0].close)
+                self.assertTrue(api.responses[0].closed)
 
     def test_mutated_root_comment_during_fetch_refused_and_no_binding_written(self):
         client = UnitGitHub()

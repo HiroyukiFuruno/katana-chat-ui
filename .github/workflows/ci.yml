@@ -1,88 +1,90 @@
 name: CI
-
 on:
   push:
     branches: [main, master]
   pull_request:
     branches: [main, master]
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 permissions:
   contents: read
-
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
-
 jobs:
+  validation-scope:
+    uses: ./.github/workflows/validation-scope.yml
   lint:
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - &scope-check
+        name: Require validated scope
+        env:
+          RESULT: ${{ needs.validation-scope.result }}
+          SCOPE: ${{ needs.validation-scope.outputs.scope }}
+        run: '[[ "$RESULT" == success && ( "$SCOPE" == full || "$SCOPE" == documentation ) ]]'
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+        if: needs.validation-scope.outputs.scope == 'full'
         with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@just
-      - run: just fmt-check
-      - run: just lint
-
+          fetch-depth: 0
+      - uses: ./.github/actions/rust-quality-setup
+        if: needs.validation-scope.outputs.scope == 'full'
+      - run: just ci-lint
+        if: needs.validation-scope.outputs.scope == 'full'
   ast-lint:
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@just
+      - *scope-check
+      - &full-checkout
+        uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope == 'full'
+      - uses: ./.github/actions/rust-test-setup
+        if: needs.validation-scope.outputs.scope == 'full'
       - run: just ast-lint
-
+        if: needs.validation-scope.outputs.scope == 'full'
   test:
     # 公開 KUC が受理する Noto Color Emoji を備えた環境で実行する。
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@just
+      - *scope-check
+      - *full-checkout
+      - uses: ./.github/actions/rust-test-setup
+        if: needs.validation-scope.outputs.scope == 'full'
       - name: Install Linux text input libraries
+        if: needs.validation-scope.outputs.scope == 'full'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-dev
-      - run: just local-provider-launcher-check
-      - run: just unit-test
-      - run: just repository-maintenance-check
-
+      - run: just ci-tests
+        if: needs.validation-scope.outputs.scope == 'full'
   mac-workspace-all-features:
+    needs: validation-scope
+    if: needs.validation-scope.outputs.scope == 'full'
     runs-on: macos-latest
-    permissions:
+    permissions: &producer-permissions
       contents: read
       actions: read
       pull-requests: read
-    outputs:
+    outputs: &producer-outputs
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
       artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
       manifest_sha256: ${{ steps.measure.outputs.manifest_sha256 }}
       source_sha256: ${{ steps.measure.outputs.source_sha256 }}
       source_head: ${{ steps.measure.outputs.source_head }}
     steps:
-      - uses: actions/checkout@v7
+      - &source-checkout
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-          path: .coverage-source
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@1.97.1
-        with:
-          components: llvm-tools-preview
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
+      - uses: ./.github/actions/coverage-source-checkout
+      - uses: ./.github/actions/coverage-mac-tools
       - name: Complete Mac measurement
         id: measure
         env:
@@ -92,55 +94,26 @@ jobs:
           --source "$GITHUB_WORKSPACE/.coverage-source"
           --output "$GITHUB_WORKSPACE/.coverage-source/tmp/coverage-required/mac/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           --bundle-output "$GITHUB_WORKSPACE/.coverage-source/tmp/coverage-required/bundles/mac-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-      - name: Publish coverage producer bundle
+      - &producer-upload
+        name: Publish coverage producer bundle
         id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: mac-workspace-all-features-${{ steps.measure.outputs.source_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          name: ${{ github.job }}-${{ steps.measure.outputs.source_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: ${{ steps.measure.outputs.bundle_directory }}
           if-no-files-found: error
           include-hidden-files: true
-
   native:
     needs: mac-workspace-all-features
     runs-on: ubuntu-24.04-arm
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-    outputs:
-      artifact_id: ${{ steps.upload.outputs.artifact-id }}
-      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
-      manifest_sha256: ${{ steps.measure.outputs.manifest_sha256 }}
-      source_sha256: ${{ steps.measure.outputs.source_sha256 }}
-      source_head: ${{ steps.measure.outputs.source_head }}
+    permissions: *producer-permissions
+    outputs: *producer-outputs
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.workflow_sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-          path: .coverage-source
-          fetch-depth: 0
-          persist-credentials: false
+      - *source-checkout
+      - uses: ./.github/actions/coverage-source-checkout
       - name: Set up fixed native image builder
         id: coverage-builder
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          version: v0.39.1
-          driver: docker-container
-          driver-opts: |
-            image=moby/buildkit:v0.35.1
-            cpu-period=100000
-            cpu-quota=200000
-            memory=4g
-            default-load=true
-          use: false
-          buildkitd-flags: --oci-worker=true --containerd-worker=false
-          cleanup: true
+        uses: ./.github/actions/native-image-builder
       - name: Complete native four-role measurement
         id: measure
         env:
@@ -154,52 +127,33 @@ jobs:
           --mac-artifact-id "${{ needs.mac-workspace-all-features.outputs.artifact_id }}"
           --mac-artifact-digest "${{ needs.mac-workspace-all-features.outputs.artifact_digest }}"
           --mac-manifest-sha256 "${{ needs.mac-workspace-all-features.outputs.manifest_sha256 }}"
-      - name: Publish coverage producer bundle
-        id: upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: native-${{ steps.measure.outputs.source_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
-          path: ${{ steps.measure.outputs.bundle_directory }}
-          if-no-files-found: error
-          include-hidden-files: true
-
+      - *producer-upload
   coverage:
     if: ${{ always() }}
-    needs: [mac-workspace-all-features, native, lint, ast-lint, test, ui-harness, native-ui-matrix]
+    needs: [validation-scope, mac-workspace-all-features, native, lint, ast-lint, test, ui-harness, native-ui-matrix]
     runs-on: macos-latest
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
+    permissions: *producer-permissions
     steps:
-      - name: Require every producer and existing noncoverage gate
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: |
-          python3 - <<'PY_NEEDS'
-          import json, os
-          from pathlib import Path
-          needs = json.loads(os.environ['NEEDS_JSON'])
-          required = {'mac-workspace-all-features', 'native', 'lint', 'ast-lint', 'test', 'ui-harness', 'native-ui-matrix'}
-          if set(needs) != required or any(item.get('result') != 'success' for item in needs.values()):
-              raise SystemExit('all seven producer/noncoverage jobs must succeed')
-          (Path(os.environ['RUNNER_TEMP']) / 'coverage-needs.json').write_text(json.dumps(needs))
-          PY_NEEDS
+      - *scope-check
       - uses: actions/checkout@v7
+        if: needs.validation-scope.outputs.scope == 'full'
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-          path: .coverage-source
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@1.97.1
+      - name: Require every producer and existing noncoverage gate
+        if: needs.validation-scope.outputs.scope == 'full'
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 -B scripts/coverage/ci_predecessors.py
+      - uses: ./.github/actions/coverage-source-checkout
+        if: needs.validation-scope.outputs.scope == 'full'
+      - uses: dtolnay/rust-toolchain@1.100.1
+        if: needs.validation-scope.outputs.scope == 'full'
         with:
           components: llvm-tools-preview
       - name: Official common coverage
+        if: needs.validation-scope.outputs.scope == 'full'
         id: measure
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,14 +163,16 @@ jobs:
           --output "$GITHUB_WORKSPACE/tmp/coverage-required/common/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           --needs-json-file "$RUNNER_TEMP/coverage-needs.json"
       - name: Publish coverage aggregate bundle
+        if: needs.validation-scope.outputs.scope == 'full'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ steps.measure.outputs.source_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: ${{ steps.measure.outputs.bundle_directory }}
           if-no-files-found: error
           include-hidden-files: true
-
   ui-harness:
+    needs: validation-scope
+    if: always()
     runs-on: macos-latest
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
@@ -224,29 +180,18 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@just
-      - run: just manual-ui-check
-      - run: just storybook-check
-      - run: just host-e2e
-      - run: just harness-screenshot-check
-
+      - *scope-check
+      - *full-checkout
+      - uses: ./.github/actions/rust-quality-setup
+        if: needs.validation-scope.outputs.scope == 'full'
+      - run: just ci-ui
+        if: needs.validation-scope.outputs.scope == 'full'
   native-ui-matrix:
+    needs: validation-scope
+    if: always()
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@just
-      - run: just harness-native-linux-matrix-check
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: native-ui-matrix-linux-aarch64
-          path: |
-            target/native-harness-screenshots
-            tmp/verification/docker-cache-tests
-            tmp/verification/container-tls-*
-          if-no-files-found: error
+      - *scope-check
+      - *full-checkout
+      - uses: ./.github/actions/native-ui-matrix
+        if: needs.validation-scope.outputs.scope == 'full'

@@ -21,9 +21,9 @@ class EmptyRawTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve(strict=True)
         self.profile = self.root / "input.profraw"
-        self.profile.write_bytes(bytes.fromhex("8172666f72706cff0a00000000000000") + b"fake body")
+        self.profile.write_bytes(bytes.fromhex("8172666f72706cff0b00000000000000") + b"fake body")
         self.calls = []
         self.returncode = 0
         self.diagnostic = b""
@@ -48,6 +48,18 @@ class EmptyRawTests(unittest.TestCase):
         return subprocess.CompletedProcess(argv, self.returncode)
     def raw(self):
         return self.llvm.records(self.profile, "raw", raw=True)
+    def test_raw_repeated_identity_requires_exact_single_file_llvm_sum(self):
+        self.text = RECORD * 2
+        with patch.object(self.llvm, "records", return_value={("f",1):(6,)}):
+            self.assertEqual(LLVM.records(self.llvm,self.profile,"raw",raw=True), {("f",1):(6,)})
+        self.assertIn("merge", self.calls[1])
+    def test_duplicate_indexed_identity_still_forbidden(self):
+        with self.assertRaises(InvalidEvidence): parse_records(RECORD * 2)
+    def test_raw_repeated_identity_cannot_drop_counts(self):
+        self.text = RECORD * 2
+        with patch.object(self.llvm, "records", return_value={("f",1):(3,)}):
+            with self.assertRaisesRegex(InvalidEvidence,"omitted/changed"):
+                LLVM.records(self.llvm,self.profile,"raw",raw=True)
     def test_valid_zero_raw_preserved_and_audited(self):
         self.assertEqual(self.raw(), {})
         self.assertEqual(len(self.calls), 2)
@@ -69,6 +81,11 @@ class EmptyRawTests(unittest.TestCase):
         self.profile.write_bytes(b"indexed profile with raw filename")
         with self.assertRaises(InvalidEvidence): self.raw()
         self.assertEqual(len(self.calls), 1)
+    def test_reject_previous_raw_format_even_with_empty_summary(self):
+        self.profile.write_bytes(bytes.fromhex("8172666f72706cff0a00000000000000") + b"old format")
+        with self.assertRaisesRegex(InvalidEvidence, "pinned LLVM 23"):
+            self.raw()
+
     def test_nonempty_raw_uses_original_parser(self):
         self.text = RECORD
         self.assertEqual(self.raw(), {("f", 1): (3,)})

@@ -3,11 +3,11 @@
 新しいartifact directoryを指定して実行する。run.pyは既存init-cargo-target.pyのshared leaseでsource bindの全期間を保護する。
 
 ```sh
-rtk proxy docker build --platform linux/arm64 --cpu-period 100000 --cpu-quota 200000 --file scripts/coverage/native/Dockerfile --tag kcu-native-coverage-rust1971:local scripts/coverage/native
+rtk proxy python3 scripts/coverage/native/run.py --help
 rtk proxy python3 scripts/coverage/native/run.py tmp/verification/release-resume-20261119/native-coverage/new-attempt
 ```
 
-Rust1.97.1/LLVM22.1.6とcargo-llvm-cov0.9.1を公式配布から準備する。既存base imageを使い、cargo-llvm-cov配布物のSHA-256を検査する。専用target/cargo volumes、CPU2/jobs2、incremental無効、repo readonly bindのみを用いる。probeはnetwork noneで既存private Xvfb/WM driver内に限定する。共有display/keyboard/clipboard/socketをmountしない。
+Rust1.100.1/LLVM23.1.5とcargo-llvm-cov0.9.4を公式配布から準備する。正式入口は`native_image.py`で公式base imageをdigestへ固定し、build/inspect receiptとcargo-llvm-cov配布物のSHA-256を検査する。Dockerfileを既定ARGだけで直接buildせず、正式入口のreceipt付きimageを用いる。専用target/cargo volumes、CPU2/jobs2、incremental無効、repo readonly bindのみを用いる。probeはnetwork noneで既存private Xvfb/WM driver内に限定する。共有display/keyboard/clipboard/socketをmountしない。
 
 Storybookは既存--smokeで自己終了する。Floemはprovider-free --kcu-surface fixtureを使い、最初のpaint、focus後paint、selection後paintを観測してprivate入力を送る。最初のcopyは既知fixture文字列を検査する。続くcut/paste/drag/scrollは実入力のprofile通過を調べるためで、全UI契約や実IMEの受入合格とは呼ばない。通常WM closeでexit0とfresh非空profrawを検査する。失敗caseのcleanup signalは明記し、成功に数えない。
 

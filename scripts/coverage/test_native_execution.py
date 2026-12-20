@@ -18,7 +18,7 @@ from native.focus_stage import prepare_focus,runtime_argv
 class NativeExecutionTests(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
-        self.root=Path(temporary.name);self.f=UnitFixture(self.root,False)
+        self.root=Path(temporary.name).resolve();self.f=UnitFixture(self.root,False)
 
     def test_actual_builder_consumes_all_four_cargo_primary_records(self):
         path=Path(__file__).parent/'native/build.py'
@@ -67,9 +67,9 @@ class NativeExecutionTests(unittest.TestCase):
         for mode in ('digest','architecture'):
             staging=self.root/mode;staging.mkdir()
             def fake(argv,**kwargs):
-                if argv[:3]==['docker','image','inspect'] and argv[3]=='rust:1.97.1-bookworm':
+                if argv[:3]==['docker','image','inspect'] and argv[3]=='rust:1.100.1-bookworm':
                     row={'Id':BASE,'Os':'linux','Architecture':'amd64' if mode=='architecture' else 'arm64',
-                        'RepoTags':['rust:1.97.1-bookworm'],'RepoDigests':[] if mode=='digest' else [DIGEST]}
+                        'RepoTags':['rust:1.100.1-bookworm'],'RepoDigests':[] if mode=='digest' else [DIGEST]}
                     kwargs['stdout'].write(json.dumps([row]).encode());return subprocess.CompletedProcess(argv,0)
                 return unit_docker_image(argv,**kwargs)
             with self.subTest(mode=mode),patch.object(native_image.subprocess,'run',fake),self.assertRaises(InvalidEvidence):

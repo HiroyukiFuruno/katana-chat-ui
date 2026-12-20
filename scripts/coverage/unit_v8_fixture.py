@@ -33,23 +33,35 @@ def augment_mac(f,head,threshold,run_id):
     empty=f.file('empty-v8.stderr','')
     repeated=f.file('official-reexport-v8.json',{'exit':0,'stdout':baseline_record,'stderr':empty})
     run=json.loads((out/'run.json').read_text());commands={};guard=[str(root/'scripts/maintenance/cargo-guard'),'run','--','cargo']
-    expected={'rustc':['rustc','-vV'],'cargo-llvm-cov':['cargo','llvm-cov','--version'],
+    parent=root/'target';cohort=out.parent.name if out.name=='measurement' else out.name
+    target=parent/'coverage-required'/cohort
+    target_expected={
+        'target-parent-init':[sys.executable,'-B',str(CODE_ROOT/'scripts/maintenance/init-cargo-target.py'),'--root',str(root),'--target-dir',str(parent)],
+        'target-leaf-init':[sys.executable,'-B',str(CODE_ROOT/'scripts/maintenance/init-cargo-target.py'),'--root',str(root),'--target-dir',str(target)],
+    }
+    expected={**target_expected,'rustc':['rustc','-vV'],'cargo-llvm-cov':['cargo','llvm-cov','--version'],
         'metadata':guard+['metadata','--locked','--all-features','--no-deps','--format-version','1'],
         'trace0':guard+TRACE0,'trace1':guard+TRACE1,'mac-gate':guard+MAC_GATE,
         'json':guard+['llvm-cov','report','--json','--output-path',str(out/'coverage.json'),'--verbose'],
         **{name:[record['path'],'--version'] for name,record in f.anchor['tools'].items()}}
     time=instant('2026-11-20T00:00:02Z').timestamp()
-    for name,command in expected.items():
+    for index,(name,command) in enumerate(expected.items()):
         body=''
         if name=='rustc':body='\n'.join(label+': '+f.anchor['compiler'][key] for label,key in [('release','release'),('commit-hash','commit'),('LLVM version','llvm')])
-        elif name=='cargo-llvm-cov':body='cargo-llvm-cov 0.9.1'
+        elif name=='cargo-llvm-cov':body='cargo-llvm-cov 0.9.4'
         elif name in f.anchor['tools']:body=f.anchor['tool_versions'][name]
         stdout=f.anchor['workspace_metadata'] if name=='metadata' else f.file('v8-'+name+'.stdout',body)
         stderr=f.file('v8-'+name+'.stderr',('Running `'+shlex.join(argv)+'`\n') if name=='json' else '')
-        environment={'RUSTFLAGS':'-D warnings','RUSTUP_TOOLCHAIN':'1.97.1','KCU_IME_STATE_TRACE':name[-1] if name in ('trace0','trace1') else None}
+        environment={'RUSTFLAGS':'-D warnings','RUSTUP_TOOLCHAIN':'1.100.1','KCU_IME_STATE_TRACE':name[-1] if name in ('trace0','trace1') else None,
+            'CARGO_TARGET_DIR':str(parent if name=='target-parent-init' else target)}
+        started=time+index/100
         commands[name]={'argv':command,'exit':threshold if name=='mac-gate' else 0,'stdout':stdout,'stderr':stderr,
-            'environment':environment,'started_at':time,'finished_at':time+1}
-    run['commands']=commands;run_record=f.file('run.json',run)
+            'environment':environment,'started_at':started,'finished_at':started+1/200}
+    run.update(commands=commands,output=str(out),python=sys.executable,code_root=str(CODE_ROOT),targets={
+        'parent_selected':str(parent),'parent':str(parent),'leaf':str(target),
+        'commands':{name:commands[name] for name in target_expected},
+    })
+    run_record=f.file('run.json',run)
     capture.update(run=run_record,reexport=repeated)
     raw_capture=f.file('capture-original-v8.json',capture)
     f.anchor.update(baseline={'capture':raw_capture,'json':baseline_record},evidence=[run_record])

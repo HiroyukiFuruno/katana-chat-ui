@@ -50,14 +50,16 @@ class WindowLifecycleTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):delete_window('77',321,lambda argv:'WM_PROTOCOLS(ATOM): WM_DELETE_WINDOW\n_NET_WM_PID(CARDINAL) = 321',library=x11)
         self.assertEqual(x11.closed,1)
 
-    def lifecycle(self,*,code=0,blank=False,early=False,close_error=False):
+    def lifecycle(self,*,code=0,blank=False,early=False,close_error=False,colors=None):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);root=Path(temporary.name)
         clock=Clock();child=Child(code);child.early=0 if early else None;calls=[]
         def run(argv,**kwargs):
             calls.append(argv)
             if argv[0]=='xdotool':return '77'
             if argv[0]=='import':Path(argv[-1]).write_bytes(b'UNIT pixels');return ''
-            if argv[0]=='identify':return '1280 900 '+('1' if blank else '10')+' UNIT-signature'
+            if argv[0]=='identify':
+                count=next(colors) if colors is not None else (1 if blank else 10)
+                return f'1280 900 {count} UNIT-signature'
             raise AssertionError('unexpected UNIT window argv')
         def close(window,pid,run,**kwargs):
             if close_error:raise RuntimeError('UNIT close failed')
@@ -75,3 +77,10 @@ class WindowLifecycleTests(unittest.TestCase):
     def test_blank_early_forced_or_failed_close_is_not_success(self):
         for kwargs in ({'blank':True},{'early':True},{'code':-15},{'close_error':True}):
             with self.subTest(kwargs=kwargs),self.assertRaises(RuntimeError):self.lifecycle(**kwargs)
+
+    def test_startup_precedes_two_new_frames_and_later_blank_fails(self):
+        result,_,_,_=self.lifecycle(colors=iter([1,220,220,220]))
+        self.assertEqual([p['colors'] for p in result['presentation_probes']],[1,220])
+        self.assertEqual([p['colors'] for p in result['paint_observations']],[220,220])
+        with self.assertRaisesRegex(RuntimeError,'lost after presentation'):
+            self.lifecycle(colors=iter([220,220,1,220,220]))

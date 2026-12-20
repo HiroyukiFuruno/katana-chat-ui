@@ -9,7 +9,7 @@ import time
 ROOT=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(ROOT/'scripts/coverage'),str(ROOT/'scripts/coverage/matrix')]
 from common import MEMBERS,require,snapshot,source_modes,head,artifact,save_json,checked_json,command,successful
-from capture import environment,compiler
+from capture import environment,compiler,prepare_targets
 from capture_bundle import bundle,export_argv
 from measurement_v2 import TRACE0,TRACE1,complete_mac
 from plan import COMPILER
@@ -21,12 +21,12 @@ from directory_io import fresh_directory
 def measure(source,out):
     require(sys.platform=='darwin','Mac measurement requires Darwin')
     source=Path(source);out=fresh_output(out,[source/'tmp/coverage-required'],[source/'scripts',source/'crates',source/'.git'])
-    target=fresh_output(source/'target/coverage-required'/out.name,[source/'target/coverage-required'],[out,source/'.git'])
     with fresh_directory(source,out):pass
-    with fresh_directory(source,target):pass
-    started=time.time();before=snapshot(source);modes=source_modes(source,before);base=head(source)
+    started=time.time()
+    target,targets=prepare_targets(source,out,[source/'scripts',source/'crates',source/'.git'])
+    before=snapshot(source);modes=source_modes(source,before);base=head(source)
     save_json(out/'source-before.json',before);save_json(out/'source-modes.json',modes)
-    env=environment(target);records=compiler(source,out,env);guard=[sys.executable,'-I','-S','-B',str(ROOT/'scripts/coverage/source_guard.py'),'--source',str(source),'--','cargo']
+    env=environment(target);records=dict(targets['commands']);records.update(compiler(source,out,env));guard=[sys.executable,'-I','-S','-B',str(ROOT/'scripts/coverage/source_guard.py'),'--source',str(source),'--','cargo']
     records['metadata']=command(source,out,'metadata',guard+['metadata','--locked','--all-features','--no-deps','--format-version','1'],env)
     successful(records['metadata'])
     for name,flags,trace in [('trace0',TRACE0,'0'),('trace1',TRACE1,'1')]:
@@ -37,7 +37,7 @@ def measure(source,out):
     for name,row in tools.items():
         records[name]=command(source,out,name,[row['path'],'--version'],env);successful(records[name],diagnostics=True)
         versions[name]=Path(records[name]['stdout']['path']).read_text()
-        require('22.1.6-rust-1.97.1-stable' in versions[name],'Mac LLVM version differs')
+        require('23.1.5-rust-1.100.1-stable' in versions[name],'Mac LLVM version differs')
     after=snapshot(source);save_json(out/'source-after.json',after)
     require(before==after and modes==source_modes(source,before) and base==head(source),'Mac source/HEAD/modes changed')
     run={'schema':'complete-mac-measurement-v2','compiler':COMPILER,'output':str(out),'base_head':base,
@@ -45,7 +45,7 @@ def measure(source,out):
         'code_root':str(ROOT),'python':sys.executable,'cargo_llvm_cov_binary':artifact(Path(shutil.which('cargo-llvm-cov')).resolve()),
         'source_snapshot':artifact(out/'source-before.json'),'source_after':artifact(out/'source-after.json'),
         'source_modes':artifact(out/'source-modes.json'),'workspace_metadata':records['metadata']['stdout'],
-        'commands':records,'started_at':started,'finished_at':time.time(),'quality_admission':False,'raw_freshness':{}}
+        'commands':records,'targets':targets,'started_at':started,'finished_at':time.time(),'quality_admission':False,'raw_freshness':{}}
     # 元bundleのrun参照を保ち、最終runは全rawを保存してから別fileへ固定する。
     save_json(out/'measurement-run-input.json',run)
     captured,data=bundle(source,out,target,records['json'],out/'coverage.json',out/'source-before.json',out/'measurement-run-input.json')

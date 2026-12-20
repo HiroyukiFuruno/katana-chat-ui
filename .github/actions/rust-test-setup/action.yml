@@ -1,0 +1,8 @@
+name: Rust test setup
+description: Install the pinned Rust test toolchain and shared Cargo cache
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@1.100.1
+    - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@just

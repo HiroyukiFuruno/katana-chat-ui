@@ -52,6 +52,20 @@ class NativeFourRoleTests(unittest.TestCase):
                 with self.subTest(role=role,change=change),self.assertRaises(InvalidEvidence):validate_artifact(value,role)
             with self.assertRaises(InvalidEvidence):select_artifact([original,deepcopy(original)],role)
 
+    def test_test_executable_requires_the_matching_cargo_build_directory(self):
+        role='ui_document_extent_contracts'
+        original=cargo_artifact(role)
+        for before,after in [
+            ('/debug/', '/release/'), ('/katana-chat-ui/', '/other/'),
+            ('/0123456789abcdef/', '/0123456789abcdee/'), ('/out/', '/out/../out/'),
+            ('/out/', '//out/'), ('/out/', '/deps/'), ('-0123456789abcdef','-1234'),
+            ('/build/katana-chat-ui/0123456789abcdef/out/', '/deps/'),
+        ]:
+            value=deepcopy(original)
+            value['executable']=value['executable'].replace(before,after)
+            with self.subTest(after=after),self.assertRaises(InvalidEvidence):
+                validate_artifact(value,role)
+
     def test_build_argv_cannot_drop_locked_instrumentation_or_required_test(self):
         builds=json.loads((self.f.origin/'native/build-results.json').read_text())
         for role in ROLE_NAMES:

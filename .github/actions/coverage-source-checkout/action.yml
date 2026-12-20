@@ -1,0 +1,11 @@
+name: Coverage subject checkout
+description: Check out the measured subject separately from the executing workflow
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        path: .coverage-source
+        fetch-depth: 0
+        persist-credentials: false

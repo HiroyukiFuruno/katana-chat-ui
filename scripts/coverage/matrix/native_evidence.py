@@ -51,7 +51,7 @@ def validate_native(producer, plan, *, io=None):
     rustc = check_artifact(records['rustc-linux.txt'], io=io).read_text()
     require(f"release: {plan['compiler']['release']}" in rustc and f"commit-hash: {plan['compiler']['commit']}" in rustc and (f"LLVM version: {plan['compiler']['llvm']}" in rustc), 'native rustc differs')
     for name in ('llvm-cov-version.txt', 'llvm-profdata-version.txt'):
-        require('22.1.6-rust-1.97.1-stable' in check_artifact(records[name], io=io).read_text(), 'native LLVM build differs')
+        require('23.1.5-rust-1.100.1-stable' in check_artifact(records[name], io=io).read_text(), 'native LLVM build differs')
     for name in ('container-build.log.result.json', 'container-probe.log.result.json'):
         _successful(checked_json(records[name], io=io))
     environment = checked_json(records['build-environment.json'], io=io)

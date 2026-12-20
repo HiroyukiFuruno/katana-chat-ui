@@ -1,5 +1,4 @@
 """Run the isolated native coverage cohort; no shared target or display mounts."""
-import argparse
 import hashlib
 import json
 import os
@@ -14,6 +13,9 @@ from io_paths import IdentityIO, io_for, io_operation, load_io
 from artifacts import artifact, save_json, require
 from native_roles import ROLE_NAMES,ROLE_SPECS,PROBE_KINDS,role_sources
 from native_contract import image_id
+from native.arguments import parse_args
+from native.evidence import producer
+from native.volumes import owned_volumes, interruptible
 VOLUMES = ('kcu-native-coverage-rust1971-target', 'kcu-native-coverage-rust1971-cargo')
 
 @io_operation
@@ -32,33 +34,6 @@ LOCK_PATHS = frozenset(('Cargo.lock', 'scripts/screenshot/Cargo.lock', 'tools/e2
 LEGACY_SNAPSHOT = 'tmp/verification/release-resume-20261119/coverage-100-attempt4-before-source.json'
 LEGACY_SOURCE_COUNT = 628
 
-def parse_args(argv):
-    parser = argparse.ArgumentParser()
-    parser.add_argument('out')
-    parser.add_argument('--reprobe-from')
-    parser.add_argument('--source-snapshot')
-    parser.add_argument('--source-snapshot-sha256')
-    parser.add_argument('--reviewed-anchor')
-    parser.add_argument('--reviewed-anchor-sha256')
-    parser.add_argument('--canonical-cargo')
-    parser.add_argument('--image-id')
-    parser.add_argument('--image-receipt')
-    parser.add_argument('--image-receipt-sha256')
-    parser.add_argument('--cohort-id')
-    parser.add_argument('--workspace')
-    parser.add_argument('--code-origin')
-    parser.add_argument('--code-origin-sha256')
-    parser.add_argument('--execution-source')
-    parser.add_argument('--execution-source-sha256')
-    parser.add_argument('--io-bindings')
-    parser.add_argument('--io-bindings-sha256')
-    args = parser.parse_args(argv)
-    if bool(args.io_bindings) != bool(args.io_bindings_sha256):
-        parser.error('I/O mapping requires external binding SHA')
-    fresh = (args.source_snapshot, args.source_snapshot_sha256, args.reviewed_anchor, args.reviewed_anchor_sha256)
-    if any((value is not None for value in fresh)) and (not all(fresh)):
-        parser.error('fresh cohort requires explicit snapshot/anchor paths and external SHAs')
-    return args
 
 @io_operation
 def source_identity(args, *, io=None):
@@ -109,41 +84,21 @@ def validate_reprobe(replay, before, *, io=None):
         if origin.get('reviewed_anchor') != before.get('reviewed_anchor'):
             raise RuntimeError('reprobe origin reviewed anchor differs')
 
-@io_operation
-def producer(out, before, compiler, *, io=None):
-    from artifacts import artifact, read_json, require, save_json
-    logical_out = io.canonical(out)
-
-    def record(name):
-        return artifact(logical_out / name, io=io)
-    records = [read_json(logical_out / (kind + '-probe-result.json'), io=io) for kind in PROBE_KINDS]
-    objects, profiles = ([], [])
-    for probe in records:
-        item = record('objects/' + Path(probe['object']).name)
-        require(item['sha256'] == probe['object_sha256'], 'native saved object differs from probe')
-        objects.append(item)
-        for profile in probe['profiles']:
-            item = record('native-profiles/' + Path(profile['path']).name)
-            require(item['sha256'] == profile['sha256'], 'native saved profile differs from probe')
-            profiles.append(item)
-    evidence_names = ['volume-init.log.result.json','snapshot-receipt.json','execution-paths.json','image-build-receipt.json','container-fetch.log.result.json','container-focus.log.result.json','container-export.log.result.json','document-extent-probe-result.json','document-extent-app.log','focus-probe-result.json','focus-results.json','focus-execution-manifest.json','focus-source.json','seal-before.json','seal-after.json','seal-exits.json','focus-abi.stdout','focus-abi.stderr',
-        *[role+suffix for role in ROLE_NAMES for suffix in ('-build.jsonl','-metadata.json')],'image.json', 'source-before.json', 'source-after.json', 'version-match.json', 'build-results.json', 'build-environment.json', 'floem-surface.json', 'coverage-env.sh', 'rustc-linux.txt', 'llvm-cov-version.txt', 'llvm-profdata-version.txt', 'cargo-llvm-cov-version.txt', 'container-build.log.result.json', 'container-probe.log.result.json', 'storybook-probe-result.json', 'floem-probe-result.json', 'floem-wm-protocols.txt', 'llvm-commands.json', 'native-paint-functions.json', 'native-profile-result.json']
-    evidence = [record(name) for name in evidence_names]
-    manifest = {'source_snapshot': before['source_snapshot'], 'compiler': compiler, 'objects': objects, 'profiles': profiles, 'evidence': evidence, 'normal_exit': all((probe['normal_close'] and probe['exit'] == 0 for probe in records)),
-        'role_contract':read_json(logical_out/'role-contract.json',io=io)}
-    for name in ('code-origin.json','execution-source.json','first-frame-readiness.json', 'reprobe-origin.json'):
-        if io.physical(logical_out / name).is_file():
-            manifest['evidence'].append(record(name))
-    save_json(logical_out / 'run-manifest.json', manifest, io=io)
-    result = {'id': 'native', 'kind': 'native', 'objects': objects, 'profiles': profiles, 'profile_roots': [str(logical_out / 'native-profiles')], 'auxiliary_profiles': [record('native-profiles/native.profdata')], 'source_snapshot_sha256': before['source_snapshot']['sha256'], 'compiler': compiler, 'evidence': [record('run-manifest.json')]}
-    save_json(logical_out / 'producer.json', result, io=io)
-    return result
 
 def main():
     args = sys.argv[1:]
     preliminary = parse_args(args[1:] if args[:1] == ['--lease-held'] else args)
     io = load_io(preliminary.io_bindings, preliminary.io_bindings_sha256) if preliminary.io_bindings else io_for(None)
-    return run_native(args, preliminary, io=io)
+    with interruptible():
+        return run_native(args, preliminary, io=io)
+
+
+def cargo_target_directory(subject):
+    configured = os.environ.get('CARGO_TARGET_DIR')
+    if not configured:
+        return subject / 'target'
+    target = Path(configured)
+    return target if target.is_absolute() else subject / target
 
 @io_operation
 def run_native(args,preliminary,*,io=None):
@@ -164,7 +119,8 @@ def run_native(args,preliminary,*,io=None):
     fresh_output(io.physical(preliminary.out),(subject/'tmp/verification/release-resume-20261119/native-coverage',subject/'tmp/coverage-required/native'),protected)
     if args[:1]!=['--lease-held']:
         wrapper=ROOT/'scripts/maintenance/init-cargo-target.py'
-        os.execv(sys.executable,[sys.executable,'-I','-S','-B',str(wrapper),'--root',str(subject),'--target-dir',str(subject/'target'),'--',
+        target = cargo_target_directory(subject)
+        os.execv(sys.executable,[sys.executable,'-I','-S','-B',str(wrapper),'--root',str(subject),'--target-dir',str(target),'--',
             sys.executable,'-I','-S','-B',str(Path(__file__).resolve()),'--lease-held',*args])
     options=parse_args(args[1:]);before=source_identity(options,io=io)
     require(all(name in before['files'] for role in ROLE_NAMES for name in role_sources(role)), 'native role/helper source missing')
@@ -190,27 +146,28 @@ def run_native(args,preliminary,*,io=None):
         (out/'rustc-macos.txt').write_bytes(check_artifact(mac_run['commands']['rustc']['stdout'],io=io).read_bytes())
     else:(out/'rustc-macos.txt').write_bytes(subprocess.check_output(['rustc','-vV']))
     command(['docker','image','inspect',image],out/'image.json',io=io)
-    volumes=('kcu-native4-'+options.cohort_id+'-target','kcu-native4-'+options.cohort_id+'-cargo')
-    for volume in volumes:command(['docker','volume','create',volume],out/(volume+'.log'),io=io)
-    mounts=['--mount','type=volume,src='+volumes[0]+',dst=/cov-target','--mount','type=volume,src='+volumes[1]+',dst=/cov-cargo']
     from native_stages import execution_paths,stage_argv
     paths=execution_paths(str(subject),str(out),options.cohort_id,str(ROOT) if modern else None)
     save_json(logical/'execution-paths.json',paths,io=io)
-    command(stage_argv('init',paths,image,str(io.canonical(subject)),options.canonical_cargo),out/'volume-init.log',io=io)
-    for stage in ('fetch','build'):
-        command(stage_argv(stage,paths,image,str(io.canonical(subject)),options.canonical_cargo),out/('container-'+stage+'.log'),io=io)
-    mac=(out/'rustc-macos.txt').read_text().splitlines();linux=(out/'rustc-linux.txt').read_text().splitlines()
-    keys=('commit-hash:','release:','LLVM version:')
-    versions={key:[next(line for line in rows if line.startswith(key)) for rows in (mac,linux)] for key in keys}
-    require(all(pair[0]==pair[1] for pair in versions.values()),'Mac/native compiler/LLVM differs')
-    save_json(logical/'version-match.json',{'matched':True,'versions':versions},io=io)
-    compiler={name:pair[1].split(':',1)[1].strip() for name,pair in zip(('commit','release','llvm'),versions.values())}
-    command(stage_argv('probe',paths,image,str(io.canonical(subject)),options.canonical_cargo),out/'container-probe.log',io=io)
-    seal,snapshot=prepare_focus(out,before,image,subject,code_root=ROOT if modern else None,snapshot_directory=paths['snapshot'],io=io)
-    command(stage_argv('focus',paths,image,str(io.canonical(subject)),options.canonical_cargo,
-        seal=seal,source_sha=before['source_snapshot']['sha256']),out/'container-focus.log',io=io)
-    verify_snapshot(json.loads((out/'snapshot-receipt.json').read_text()),out)
-    command(stage_argv('export',paths,image,str(io.canonical(subject)),options.canonical_cargo),out/'container-export.log',io=io)
+    def recover():
+        command(stage_argv('recover',paths,image,str(io.canonical(subject)),options.canonical_cargo),
+            out/'container-recovery.log',io=io)
+    with owned_volumes(paths,out,recover):
+        command(stage_argv('init',paths,image,str(io.canonical(subject)),options.canonical_cargo),out/'volume-init.log',io=io)
+        for stage in ('fetch','build'):
+            command(stage_argv(stage,paths,image,str(io.canonical(subject)),options.canonical_cargo),out/('container-'+stage+'.log'),io=io)
+        mac=(out/'rustc-macos.txt').read_text().splitlines();linux=(out/'rustc-linux.txt').read_text().splitlines()
+        keys=('commit-hash:','release:','LLVM version:')
+        versions={key:[next(line for line in rows if line.startswith(key)) for rows in (mac,linux)] for key in keys}
+        require(all(pair[0]==pair[1] for pair in versions.values()),'Mac/native compiler/LLVM differs')
+        save_json(logical/'version-match.json',{'matched':True,'versions':versions},io=io)
+        compiler={name:pair[1].split(':',1)[1].strip() for name,pair in zip(('commit','release','llvm'),versions.values())}
+        command(stage_argv('probe',paths,image,str(io.canonical(subject)),options.canonical_cargo),out/'container-probe.log',io=io)
+        seal,snapshot=prepare_focus(out,before,image,subject,code_root=ROOT if modern else None,snapshot_directory=paths['snapshot'],io=io)
+        command(stage_argv('focus',paths,image,str(io.canonical(subject)),options.canonical_cargo,
+            seal=seal,source_sha=before['source_snapshot']['sha256']),out/'container-focus.log',io=io)
+        verify_snapshot(json.loads((out/'snapshot-receipt.json').read_text()),out)
+        command(stage_argv('export',paths,image,str(io.canonical(subject)),options.canonical_cargo),out/'container-export.log',io=io)
     after=source_identity(options,io=io);save_json(logical/'source-after.json',after,io=io)
     require(all(before.get(key)==after.get(key) for key in ('files','locks','native_test_infra','source_snapshot','reviewed_anchor')), 'native source/anchor changed')
     contract={'schema':'native-four-role-v1','roles':list(ROLE_NAMES),'source_snapshot':before['source_snapshot'],

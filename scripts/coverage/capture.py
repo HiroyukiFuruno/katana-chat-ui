@@ -18,9 +18,9 @@ from reviewed_anchor import integer_totals
 
 ROOT = Path(__file__).resolve().parents[2]
 TRACE0 = ["llvm-cov", "--workspace", "--all-features", "--locked", "--summary-only"]
-TRACE1 = ["llvm-cov", "-p", "katana-chat-ui-egui", "-p", "katana-chat-ui-floem", "-p",
-          "katana-chat-ui-gpui", "--lib", "--all-features", "--locked", "--no-report"]
+TRACE1 = ["llvm-cov", "--workspace", "--all-features", "--locked", "--no-report", "--lib"]
 MAC_GATE = ["llvm-cov", "report", "--summary-only", "--fail-under-lines", "100", "--fail-uncovered-lines", "0"]
+TARGET_INITIALIZER = ROOT / "scripts/maintenance/init-cargo-target.py"
 
 
 def environment(target):
@@ -31,8 +31,47 @@ def environment(target):
     require(result.get("RUSTFLAGS", "-D warnings") in ("", "-D warnings"), "unreviewed Rust flags")
     result.pop("KCU_IME_STATE_TRACE", None)
     result.update(RUSTFLAGS="-D warnings", CARGO_TARGET_DIR=str(target), CARGO_INCREMENTAL="0", CARGO_BUILD_JOBS="2",
-                  RUSTUP_TOOLCHAIN="1.97.1", CARGO_TERM_COLOR="never", DEBUGINFOD_URLS="")
+                  RUSTUP_TOOLCHAIN="1.100.1", CARGO_TERM_COLOR="never", DEBUGINFOD_URLS="")
     return result
+
+
+def target_parent(source):
+    configured = os.environ.get("CARGO_TARGET_DIR")
+    if not configured:
+        return source / "target"
+    candidate = Path(configured)
+    return candidate if candidate.is_absolute() else source / candidate
+
+
+def cohort_leaf(parent, output):
+    name = output.parent.name if output.name == "measurement" else output.name
+    require(name not in ("", ".", "..") and "/" not in name and "\\" not in name,
+            "coverage cohort leaf is unsafe")
+    return parent / "coverage-required" / name
+
+
+def initialize_target(source, output, name, target):
+    init_environment = dict(os.environ)
+    init_environment["CARGO_TARGET_DIR"] = str(target)
+    record = command(source, output, name,
+                     [sys.executable, "-B", str(TARGET_INITIALIZER), "--root", str(source),
+                      "--target-dir", str(target)], init_environment)
+    successful(record)
+    return record
+
+
+def prepare_targets(source, output, protected):
+    selected = target_parent(source)
+    lexical_parent = Path(os.path.normpath(str(selected.absolute())))
+    require(not output.is_relative_to(lexical_parent) and not lexical_parent.is_relative_to(output),
+            "target parent overlaps measurement evidence")
+    target = fresh_output(cohort_leaf(lexical_parent, output),
+                          [lexical_parent / "coverage-required"], protected + [output])
+    parent_record = initialize_target(source, output, "target-parent-init", selected)
+    parent = lexical_parent
+    leaf_record = initialize_target(source, output, "target-leaf-init", target)
+    return target, {"parent_selected": str(selected), "parent": str(parent), "leaf": str(target),
+                    "commands": {"target-parent-init": parent_record, "target-leaf-init": leaf_record}}
 
 
 def compiler(root, out, env):
@@ -44,7 +83,7 @@ def compiler(root, out, env):
     require(all(f"{label}: {COMPILER[key]}" in text for key, label in
                 (("release", "release"), ("commit", "commit-hash"), ("llvm", "LLVM version"))),
             "Mac compiler differs from pinned matrix compiler")
-    require("cargo-llvm-cov 0.9.1" in evidence_text(records["cargo-llvm-cov"]), "cargo-llvm-cov differs")
+    require("cargo-llvm-cov 0.9.4" in evidence_text(records["cargo-llvm-cov"]), "cargo-llvm-cov differs")
     return records
 
 
@@ -53,16 +92,16 @@ def capture(out):
     protected = [ROOT / name for name in ("scripts", "crates", "tools", ".git", "Cargo.lock", "Cargo.toml")]
     out = fresh_output(out, [ROOT / "tmp"], protected)
     protected += [ROOT / name for name in snapshot(ROOT)]
-    target = fresh_output(ROOT / "target/coverage-required" / out.name, [ROOT / "target/coverage-required"], protected + [out])
     out.mkdir(parents=True, exist_ok=False)
-    target.mkdir(parents=True, exist_ok=False)
+    target, targets = prepare_targets(ROOT, out, protected)
     env = environment(target)
     before = snapshot(ROOT)
     save_json(out / "before-source.json", before)
     modes = source_modes(ROOT, before)
     save_json(out / "source-modes.json", modes)
     base_head = head(ROOT)
-    records = compiler(ROOT, out, env)
+    records = dict(targets["commands"])
+    records.update(compiler(ROOT, out, env))
     guard = [str(ROOT / "scripts/maintenance/cargo-guard"), "run", "--", "cargo"]
     metadata = command(ROOT, out, "metadata", guard + ["metadata", "--locked", "--all-features", "--no-deps", "--format-version", "1"], env)
     successful(metadata)
@@ -87,17 +126,18 @@ def capture(out):
         successful(records[tool], diagnostics=True)
         from artifacts import check_artifact
         versions[tool] = check_artifact(records[tool]["stdout"]).read_text()
-        require("22.1.6-rust-1.97.1-stable" in versions[tool], "LLVM tool version differs")
+        require("23.1.5-rust-1.100.1-stable" in versions[tool], "LLVM tool version differs")
     after = snapshot(ROOT)
     save_json(out / "after-source.json", after)
     require(before == after and base_head == head(ROOT), "source/HEAD changed during fresh Mac capture")
     plugin = shutil.which("cargo-llvm-cov", path=env.get("PATH"))
     require(plugin is not None, "cargo-llvm-cov binary is absent")
-    run = {"cargo_llvm_cov_binary": artifact(Path(plugin).resolve()), "schema": "fresh-mac-coverage-run-v1", "canonical_cargo": str(Path(os.environ.get("CARGO_HOME", str(Path.home()/".cargo"))).resolve()), "base_head": base_head, "source_state": "worktree",
+    run = {"cargo_llvm_cov_binary": artifact(Path(plugin).resolve()), "schema": "fresh-mac-coverage-run-v1", "canonical_cargo": str(Path(os.environ.get("CARGO_HOME", str(Path.home()/".cargo"))).resolve()), "base_head": base_head, "source_state": "worktree", "python": sys.executable, "code_root": str(ROOT),
            "source_snapshot": artifact(out / "before-source.json"),
            "source_after": artifact(out / "after-source.json"),
-           "source_modes": artifact(out / "source-modes.json"), "commands": records,
-           "workspace_metadata": metadata["stdout"], "target": str(target), "release_admission": False}
+           "source_modes": artifact(out / "source-modes.json"), "output": str(out), "commands": records,
+           "workspace_metadata": metadata["stdout"], "target": str(target), "targets": targets,
+           "release_admission": False}
     save_json(out / "run.json", run)
     captured, data = bundle(ROOT, out, target, records["json"], out / "coverage.json", out / "before-source.json", out / "run.json")
     gate = strict_gate(checked_json(artifact(out / "coverage.json")))

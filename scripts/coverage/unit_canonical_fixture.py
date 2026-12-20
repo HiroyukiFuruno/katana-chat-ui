@@ -75,7 +75,7 @@ class UnitFixture:
             "workspace": str(self.workspace), "workspace_manifest": artifact(self.workspace / "Cargo.toml"),
             "workspace_manifests": manifests, "workspace_metadata": metadata, "source_snapshot": source,
             "baseline": {"capture": capture, "json": baseline}, "compiler": COMPILER, "tools": tools,
-            "tool_versions": {name: "UNIT LLVM 22.1.6-rust-1.97.1-stable\n" for name in tools},
+            "tool_versions": {name: "UNIT LLVM 23.1.5-rust-1.100.1-stable\n" for name in tools},
             "ignore_filename_regex": "^/UNIT-ignored/", "review_evidence": self.file("review.md", "UNIT review"),
             "evidence": [self.file("run.json", {"UNIT": True})],
             "expected": {"source_count": len(snapshot), "objects": 1, "raw_profiles": 1,
@@ -113,19 +113,31 @@ class UnitFixture:
         value["data"][0]["files"][0]["segments"][0][2] = count
         value["data"][0]["functions"][0].update(filenames=[self.source_name], count=count)
         value["data"][0]["functions"][0]["regions"][0][4] = count
-        value["cargo_llvm_cov"] = {"version": "0.9.1", "manifest_path": str(self.workspace / "Cargo.toml")}
+        value["cargo_llvm_cov"] = {"version": "0.9.4", "manifest_path": str(self.workspace / "Cargo.toml")}
         return value
 
     def native(self, source):
         from unit_native_roles import native_fixture
-        return native_fixture(self,source)
+        producer = native_fixture(self,source)
+        if self.__class__.__name__ == 'SelectedFixture':
+            return producer
+        receipts = [self.file('native/native-volume-result.json',
+                              {'schema': 'kcu-native-volumes-v1', 'cohort': '123-1',
+                               'created': [], 'removed': [], 'state': 'finished'}),
+                    self.file('native/native-artifacts-saved.json', [])]
+        manifest_path = self.origin / 'native/run-manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['evidence'].extend(receipts)
+        manifest_record = self.file('native/run-manifest.json', manifest)
+        producer['evidence'] = [manifest_record]
+        return producer
 
     def unit_llvm(self, argv, stdout=None, stderr=None, **kwargs):
         """Write only UNIT fixtures through the actual wrapper's physical argv."""
         argv = list(map(str, argv)); self.invocations.append(argv)
         assert any(argv[0].startswith(prefix) for prefix in getattr(self,"unit_tool_prefixes",[str(self.physical / "tools")]))
         if argv[1:] == ["--version"]:
-            stdout.write(b"UNIT LLVM 22.1.6-rust-1.97.1-stable\n")
+            stdout.write(b"UNIT LLVM 23.1.5-rust-1.100.1-stable\n")
         elif argv[1] == "merge":
             index = argv.index("--output")
             count = sum(int(Path(path).read_text().split(':')[1]) for path in argv[index + 2:])

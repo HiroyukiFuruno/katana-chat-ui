@@ -33,7 +33,7 @@ def prepare_focus(out,before,image,workspace,*,snapshot_directory=None,code_root
         'program':('/workspace/tools/manual-host-floem/examples/native_focus_contract.rs',workspace/'tools/manual-host-floem/examples/native_focus_contract.rs'),
         'consumer-manifest':('/workspace/tools/manual-host-floem/Cargo.toml',workspace/'tools/manual-host-floem/Cargo.toml'),
         'consumer-lock':('/workspace/tools/manual-host-floem/Cargo.lock',workspace/'tools/manual-host-floem/Cargo.lock')}
-    for role,name in [('driver','driver.py'),('support','support_probe.py'),('display','run-display.sh'),
+    for role,name in [('driver','driver.py'),('support','support_probe.py'),('observations','observations.py'),('display','run-display.sh'),
         ('boot','boot-ibus.sh'),('wrapper','run-sealed.sh'),('verify','verify.py')]:
         relative='scripts/coverage/native/focus/'+name
         names[role]=(('/tools/' if modern else '/workspace/')+relative,executing/relative)

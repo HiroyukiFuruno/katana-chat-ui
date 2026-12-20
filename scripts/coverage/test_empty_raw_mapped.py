@@ -14,9 +14,9 @@ from test_empty_raw import SUMMARY
 class MappedEmptyRawTests(unittest.TestCase):
     def exercise(self,mutation=False):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);canonical=root/'canonical';physical=root/'physical';physical.mkdir()
+            root=Path(directory).resolve(strict=True);canonical=root/'canonical';physical=root/'physical';physical.mkdir()
             (physical/'out').mkdir();raw=physical/'input.profraw'
-            raw.write_bytes(bytes.fromhex('8172666f72706cff0a00000000000000')+b'UNIT fixture')
+            raw.write_bytes(bytes.fromhex('8172666f72706cff0b00000000000000')+b'UNIT fixture')
             io=CanonicalIO([str(canonical)],{str(canonical):str(physical)})
             calls=[]
             def official(argv,*,stdout,stderr,**kwargs):

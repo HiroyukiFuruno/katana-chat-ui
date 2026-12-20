@@ -10,11 +10,23 @@ import time
 CODE_ROOT=Path(__file__).resolve().parents[3]
 ROOT=Path(os.environ.get('KCU_COVERAGE_SUBJECT_ROOT',str(CODE_ROOT)))
 sys.path[:0]=[str(CODE_ROOT/'scripts/coverage'),str(CODE_ROOT/'scripts/coverage/matrix')]
-from native_roles import ROLE_NAMES,spec,role_sources,build_argv,metadata_argv,select_artifact,validate_metadata,validate_build_roles
+from native_roles import ROLE_NAMES,RECHECK_ROLES,spec,role_sources,build_argv,metadata_argv,select_artifact,validate_metadata,validate_build_roles
 from artifacts import require
 OUT=Path('/artifacts')
 
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def requested_roles():
+    return RECHECK_ROLES if os.environ.get('KCU_RECHECK_ADMISSION') == '1' else ROLE_NAMES
+
+
+def validate_recheck_roles(records):
+    require([record['role'] for record in records] == list(RECHECK_ROLES), 'recheck roles differ')
+    for record in records:
+        row = spec(record['role'])
+        require(record['kind'] == row['probe'] and record['argv'] == build_argv(record['role'])
+            and type(record['exit']) is int and record['exit'] == 0, 'recheck role build differs')
+
 
 def main():
     keys=('CARGO_TARGET_DIR','CARGO_INCREMENTAL','CARGO_BUILD_JOBS','RUSTFLAGS','CARGO_ENCODED_RUSTFLAGS',
@@ -23,7 +35,7 @@ def main():
     environment={key:os.environ.get(key) for key in keys}
     (OUT/'build-environment.json').write_text(json.dumps(environment,indent=2))
     records=[]
-    for role in ROLE_NAMES:
+    for role in requested_roles():
         row=spec(role);argv=build_argv(role);started=time.time()
         log=OUT/(role+'-build.jsonl')
         with log.open('x') as stdout,(OUT/(role+'-build.stderr')).open('x') as stderr:
@@ -43,7 +55,10 @@ def main():
         (OUT/'build-results.json').write_text(json.dumps(records,indent=2))
         with (OUT/(role+'-binary-identity.txt')).open('x') as output:
             subprocess.run(['readelf','-n','-S',str(binary)],stdout=output,check=True)
-    validate_build_roles(records)
+    if os.environ.get('KCU_RECHECK_ADMISSION') == '1':
+        validate_recheck_roles(records)
+    else:
+        validate_build_roles(records)
     focus=next(r for r in records if r['role']=='native_focus_contract')
     snapshot=OUT/'focus-binary';snapshot.mkdir();saved=snapshot/'native_focus_contract'
     shutil.copy2(focus['binary'],saved)

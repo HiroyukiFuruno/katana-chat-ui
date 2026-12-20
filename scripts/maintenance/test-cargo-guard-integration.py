@@ -33,18 +33,30 @@ class CargoTargetInitializationIntegrationTests(unittest.TestCase):
         self.root = Path(self.tmp.name).resolve()
         (self.root / ".gitignore").write_text("target/\ntarget-custom/\ntarget-config/\n", encoding="utf-8")
         (self.root / "Cargo.toml").write_text(
-            '[package]\nname = "target-tag-fixture"\nversion = "0.1.0"\nedition = "2021"\n',
+            '[package]\nname = "target-tag-fixture"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n',
             encoding="utf-8",
         )
         (self.root / "src").mkdir()
         (self.root / "src/lib.rs").write_text("pub fn fixture() -> u8 { 1 }\n", encoding="utf-8")
         env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         subprocess.run(["git", "init", "-q", str(self.root)], check=True, env=env)
+        self.parent_target_dir = os.environ.get("CARGO_TARGET_DIR")
+        self.addCleanup(self._assert_parent_target_dir_restored)
+        self.addCleanup(self._restore_parent_target_dir)
+        os.environ.pop("CARGO_TARGET_DIR", None)
         self.env = os.environ.copy()
-        self.env.pop("CARGO_TARGET_DIR", None)
         self.previous_manifests = GUARD.MANIFESTS
         GUARD.MANIFESTS = ("Cargo.toml",)
         self.addCleanup(setattr, GUARD, "MANIFESTS", self.previous_manifests)
+
+    def _restore_parent_target_dir(self) -> None:
+        if self.parent_target_dir is None:
+            os.environ.pop("CARGO_TARGET_DIR", None)
+        else:
+            os.environ["CARGO_TARGET_DIR"] = self.parent_target_dir
+
+    def _assert_parent_target_dir_restored(self) -> None:
+        self.assertEqual(self.parent_target_dir, os.environ.get("CARGO_TARGET_DIR"))
 
     def test_init_then_report_directory_then_real_build_and_guarded_reclean(self) -> None:
         target = self.root / "target"
@@ -70,6 +82,8 @@ class CargoTargetInitializationIntegrationTests(unittest.TestCase):
 
     def test_guarded_real_build_initializes_missing_target(self) -> None:
         target = self.root / "target"
+        self.assertNotIn("CARGO_TARGET_DIR", os.environ)
+        self.assertNotIn("CARGO_TARGET_DIR", self.env)
         build = [str(self.cargo), "build", "--manifest-path", str(self.root / "Cargo.toml"), "--offline"]
         self.assertEqual(0, GUARD.run(build, False, self.root))
         self.assertTrue(GUARD.owned_target(target))
@@ -94,6 +108,7 @@ class CargoTargetInitializationIntegrationTests(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                env=self.env,
             )
             for _ in range(count)
         ]

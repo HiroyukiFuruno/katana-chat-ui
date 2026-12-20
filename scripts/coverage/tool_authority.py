@@ -14,7 +14,7 @@ class ToolAuthority:
         require(isinstance(host,str) and host,'actual tool target absent')
         self.paths={name:safe_components(canonical_path(path)) for name,path in paths.items()}
         self.records={name:{'path':str(path),**file_identity(path),'version':versions[name],'host':host} for name,path in self.paths.items()}
-        require(all(row['mode']=='100755' and '22.1.6-rust-1.97.1-stable' in row['version'] for row in self.records.values()),'actual LLVM executor version/mode differs')
+        require(all(row['mode']=='100755' and '23.1.5-rust-1.100.1-stable' in row['version'] for row in self.records.values()),'actual LLVM executor version/mode differs')
 
     def verify(self):
         for name,path in self.paths.items():

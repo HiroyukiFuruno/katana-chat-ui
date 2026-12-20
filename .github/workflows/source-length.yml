@@ -1,0 +1,23 @@
+name: Source length
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-length:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Enforce implementation file limit
+        run: python3 -B scripts/maintenance/source_length.py --changed
+      - name: Test language scope and 201-line rejection
+        run: python3 -B -m unittest scripts.maintenance.test_source_length

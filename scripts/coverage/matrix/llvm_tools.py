@@ -83,10 +83,21 @@ class LLVM:
         output=self.run("llvm_profdata",["show","--all-functions","--counts","--text",self.io.physical(profile)],label)
         text=self.io.physical(output).read_text()
         if raw:check_artifact(original,io=self.io)
-        if not raw or text!="":return parse_records(text)
+        if not raw:return parse_records(text)
+        if text:
+            from profiles import record_entries, verify_merge
+            entries=list(record_entries(text))
+            if len({key for key,_ in entries})==len(entries):
+                return dict(entries)
+            require(Path(profile).suffix==".profraw","duplicate indexed identity")
+            indexed=self.merge([original],f"{label}-single")
+            records=self.records(indexed,f"{label}-indexed")
+            check_artifact(original,io=self.io)
+            verify_merge(({key:values} for key,values in entries),records)
+            return records
         require(Path(profile).suffix==".profraw","empty indexed inventory forbidden")
         with self.io.physical(profile).open("rb") as stream:prefix=stream.read(16)
-        require(prefix==bytes.fromhex("8172666f72706cff0a00000000000000"),"empty input is not the pinned LLVM 22 raw format")
+        require(prefix==bytes.fromhex("8172666f72706cff0b00000000000000"),"empty input is not the pinned LLVM 23 raw format")
         check_artifact(original,io=self.io)
         summary=self.run("llvm_profdata",["show","--binary-ids","--detailed-summary",self.io.physical(profile)],label+"-empty-summary")
         records=validate_empty_raw_summary(self.io.physical(summary).read_text())

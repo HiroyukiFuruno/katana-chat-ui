@@ -2,7 +2,9 @@
 
 `probe.py` は実IBus/Mozcの未確定・変換・確定・取消と、hostのdraft/action traceを照合する。単体の合成IMEイベントやUnicode貼付は使わない。最終文字列の検査と画像の目視は別々に確認する。
 
-Linuxは既存のnative host buildを`kcu-v010-linux-target`へ準備した上で、Dockerfileのimageを`kcu-ime-linux-arm64:local`としてbuildし、repo直下から次を実行する。
+Linuxのoptional IME actionは、既存の`kcu-v010-linux-target`を後続IME処理まで保持する。全IME処理後はtargetをreadonlyで`native-target/**`へfresh exportし、`cleanup.json`の保存・readbackを確認してから、所有者・参照・identity・absence検査付きの`docker-cache.py --remove kcu-v010-linux-target`を実行する。target不在はno-op成功、未知・参照中・保存失敗はtargetを保持して失敗とする。registry cacheは共有のため削除しない。build失敗時はpartial exportを試みるが、cleanup成功でprimary build/IME失敗を成功へ変換しない。
+
+Dockerfileのimageを`kcu-ime-linux-arm64:local`としてbuildし、repo直下から次を実行する。
 
 ```sh
 rtk proxy python3 scripts/manual-ui/ime/run-background.py tmp/verification/ime-new-run

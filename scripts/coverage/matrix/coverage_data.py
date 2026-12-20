@@ -65,7 +65,7 @@ def document(value):
                            {"data", "type", "version", "cargo_llvm_cov"}), "invalid export fields")
     if "cargo_llvm_cov" in value:
         metadata = value["cargo_llvm_cov"]
-        require(set(metadata) == {"version", "manifest_path"} and metadata["version"] == "0.9.1",
+        require(set(metadata) == {"version", "manifest_path"} and metadata["version"] == "0.9.4",
                 "unknown cargo baseline metadata")
     require(value["type"] == "llvm.coverage.json.export" and value["version"] == "3.1.0",
             "unsupported official export schema")

@@ -1,4 +1,4 @@
-"""v0.9.1 CLI threshold decoder; final integer strict_gate is unchanged.
+"""v0.9.4 CLI threshold decoder; final integer strict_gate is unchanged.
 
 Matches primary json.rs get_coverage_percent/get_uncovered_lines, including
 first-filename region unions and covered-line subtraction across functions.
