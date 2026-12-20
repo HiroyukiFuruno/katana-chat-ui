@@ -116,4 +116,3 @@ if __name__=='__main__':
     try:sys.exit(main())
     except (InvalidEvidence,OSError,ValueError,KeyError,TypeError) as error:
         print(str(error),file=sys.stderr);sys.exit(2)
-
