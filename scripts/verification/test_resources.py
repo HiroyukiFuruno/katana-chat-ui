@@ -10,6 +10,28 @@ from .test_support import CheckoutCase
 
 
 class ResourceTests(CheckoutCase):
+    def test_batches_preserve_walk_order_and_hashes(self):
+        target = Path(target_resource(self.root, 'batch', None)['path'])
+        for index in range(129):
+            (target / f'{index}.profraw').write_bytes(bytes([index]))
+        expected = [path for path in target.iterdir() if path.suffix == '.profraw']
+        rows = preserve(target, self.output())
+        self.assertEqual([Path(row['original']) for row in rows], expected)
+        for path, row in zip(expected, rows):
+            self.assertEqual(digest(path), row['sha256'])
+            self.assertEqual(digest(Path(row['saved'])), row['sha256'])
+
+    def test_copy_worker_failure_prevents_manifest(self):
+        target = Path(target_resource(self.root, 'worker', None)['path'])
+        profile = target / 'one.profraw'
+        profile.write_bytes(b'original')
+        output = self.output()
+        with patch('scripts.verification.records.copy_artifact', side_effect=OSError('write failed')):
+            with self.assertRaisesRegex(OSError, 'write failed'):
+                preserve(target, output)
+        self.assertFalse((output / 'target-evidence.json').exists())
+        self.assertEqual(profile.read_bytes(), b'original')
+
     def test_saved_profile_is_independent_and_never_overwritten(self):
         original = self.root / 'original.profraw'
         saved = self.root / 'saved.profraw'

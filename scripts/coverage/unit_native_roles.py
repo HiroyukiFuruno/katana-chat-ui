@@ -91,7 +91,7 @@ def native_fixture(f,source):
         'native_test_infra':{n:f.snapshot[n] for n in (FIXTURE,'scripts/coverage/native/run.py')},
         'source_snapshot':source,'reviewed_anchor':f.anchor_record,'git_head':'b'*40}
     environment={'RUSTFLAGS':'--remap-path-prefix=/workspace='+str(f.workspace)+' --remap-path-prefix=/cov-cargo=/UNIT/cargo',
-        'CARGO_ENCODED_RUSTFLAGS':None,'CARGO_TARGET_DIR':'/cov-target','CARGO_INCREMENTAL':'0','CARGO_BUILD_JOBS':'2',
+        'CARGO_ENCODED_RUSTFLAGS':None,'CARGO_TARGET_DIR':'/cov-target','CARGO_INCREMENTAL':'0','CARGO_BUILD_JOBS':'3',
         'RUSTC_WRAPPER':'/usr/local/bin/cargo-llvm-cov','LLVM_PROFILE_FILE':'/artifacts/build-profiles/build-%p-%m.profraw',
         '__CARGO_LLVM_COV_RUSTC_WRAPPER_CRATE_NAMES':'katana_chat_ui,katana_chat_ui_floem,ui_document_extent_contracts',
         '__CARGO_LLVM_COV_RUSTC_WRAPPER_RUSTFLAGS':'-C\x1finstrument-coverage\x1f--cfg=coverage'}

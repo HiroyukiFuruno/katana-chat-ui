@@ -44,14 +44,14 @@ def export_argv(output, image, paths, mode, partial):
 
 def check_argv(output, image, paths, mode):
     return ['docker', 'run', '--rm', '--init', '--platform', 'linux/arm64',
-            '--cpus', '2', '--memory', '4g', '--pids-limit', '512',
+            '--cpus', '3', '--memory', '4g', '--pids-limit', '512',
             '--mount', 'type=bind,src='+str(ROOT)+',dst=/workspace,readonly',
             '--mount', 'type=bind,src='+str(output)+',dst=/artifacts',
             '--mount', 'type=volume,src='+paths['target_volume']+',dst=/target',
             '--mount', 'type=volume,src='+paths['cargo_volume']+',dst=/usr/local/cargo/registry',
             '--workdir', '/workspace', '--env', 'CARGO_TARGET_DIR=/target',
             '--env', 'CARGO_INCREMENTAL=0', '--env', 'CARGO_PROFILE_DEV_DEBUG=0',
-            '--env', 'CARGO_BUILD_JOBS=2', '--env', 'RUSTFLAGS=-D warnings',
+            '--env', 'CARGO_BUILD_JOBS=3', '--env', 'RUSTFLAGS=-D warnings',
             '--env', 'PYTHONDONTWRITEBYTECODE=1', image,
             'bash', 'scripts/screenshot/linux/run-checks.sh', mode]
 

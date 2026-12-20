@@ -76,7 +76,7 @@ def validate_four_role_contract(producer,plan,evidence,records,builds,*,io=None)
         '--remap-path-prefix=/cov-cargo='+contract['canonical_cargo']]
         and environment['CARGO_ENCODED_RUSTFLAGS'] is None
         and environment['CARGO_TARGET_DIR']=='/cov-target' and environment['CARGO_INCREMENTAL']=='0'
-        and environment['CARGO_BUILD_JOBS']=='2' and environment['RUSTC_WRAPPER']=='/usr/local/bin/cargo-llvm-cov','native build environment differs')
+        and environment['CARGO_BUILD_JOBS']=='3' and environment['RUSTC_WRAPPER']=='/usr/local/bin/cargo-llvm-cov','native build environment differs')
     require(environment['__CARGO_LLVM_COV_RUSTC_WRAPPER_RUSTFLAGS']=='-C\x1finstrument-coverage\x1f--cfg=coverage'
         and environment['LLVM_PROFILE_FILE']=='/artifacts/build-profiles/build-%p-%m.profraw','native compiler instrumentation flags differ')
     require({'katana_chat_ui','katana_chat_ui_floem','ui_document_extent_contracts'}<=set(environment['__CARGO_LLVM_COV_RUSTC_WRAPPER_CRATE_NAMES'].split(',')), 'coverage wrapper omitted commercial/document roles')

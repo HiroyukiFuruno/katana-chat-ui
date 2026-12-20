@@ -133,7 +133,7 @@ def responsibility(name, call):
         return "explicit physical root/component/inode guard; canonical values remain identities"
     if name.endswith(("capture.py", "capture_bundle.py")):
         return "initial Mac physical identity capture and byte-preserving bundle copy; not relocated execution"
-    if name.endswith(("native/build.py", "native/probe.py")):
+    if name.endswith(("native/build.py", "native/probe.py", "native/presentation.py")):
         return "container physical paths /workspace,/artifacts,/cov-target; host transfer checked separately"
     if name.endswith("native/run.py"):
         return "host physical paths resolved explicitly by io; fresh output copies preserve original input bytes"

@@ -2,6 +2,8 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+from capture import environment
 
 from common import artifact, save_json
 from common import InvalidEvidence
@@ -9,6 +11,12 @@ from capture_bundle import export_argv, inputs, preserve
 
 
 class CaptureTests(unittest.TestCase):
+    def test_build_budget_reserves_host_capacity_and_respects_lower_limits(self):
+        for cores, limit, expected in [(12, {}, '6'), (4, {}, '3'), (1, {}, '1'),
+                                       (None, {}, '1'), (12, {'CARGO_BUILD_JOBS': '2'}, '2')]:
+            with patch('capture.os.cpu_count', return_value=cores), patch.dict('os.environ', limit, clear=True):
+                self.assertEqual(environment(Path('target'))['CARGO_BUILD_JOBS'], expected)
+
     def test_capture_is_independent_and_never_overwrites_previous_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

@@ -69,6 +69,8 @@ def stage_argv(stage,paths,image,canonical_workspace,canonical_cargo,*,seal=None
         '--mount','type=bind,src='+paths['output']+',dst=/artifacts']
     if stage=='probe':
         shared+=profile_mounts(paths['output'])
+    if stage=='build':
+        shared+=['--env','CARGO_BUILD_JOBS=3']
     if 'code_root' in paths:
         shared+=['--env','KCU_COVERAGE_SUBJECT_ROOT=/workspace','--env','KCU_COVERAGE_CODE_ROOT=/tools',
             '--mount','type=bind,src='+paths['code_root']+'/scripts,dst=/tools/scripts,readonly']
@@ -78,7 +80,7 @@ def stage_argv(stage,paths,image,canonical_workspace,canonical_cargo,*,seal=None
         'recover':['python3','/workspace/scripts/coverage/native/recover.py']}
     if 'code_root' in paths:tails={key:[value.replace('/workspace/scripts/','/tools/scripts/') for value in values] for key,values in tails.items()}
     memory,pids={'fetch':('2g','256'),'build':('4g','512'),'probe':('3g','256'),'export':('3g','256'),'recover':('2g','128')}[stage]
-    return ['docker','run','--rm','--pull','never','--network','bridge' if stage=='fetch' else 'none','--cpus','2',
+    return ['docker','run','--rm','--pull','never','--network','bridge' if stage=='fetch' else 'none','--cpus','3' if stage=='build' else '2',
         '--memory',memory,'--pids-limit',pids,'--user','10002:10002',*volumes,*shared,image,*tails[stage]]
 
 

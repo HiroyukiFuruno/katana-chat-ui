@@ -1,5 +1,7 @@
 """Durable receipts and verified preservation outside disposable Cargo output."""
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 import errno
 import json
 import os
@@ -97,10 +99,7 @@ def copy_artifact(path, saved):
         os.fsync(stream.fileno())
 
 
-def preserve(target, output):
-    destination = output / 'target-evidence'
-    destination.mkdir()
-    records = []
+def _artifacts(target, destination):
     for folder, directories, files in os.walk(target, followlinks=False):
         parent = Path(folder)
         for name in directories:
@@ -114,13 +113,28 @@ def preserve(target, output):
                 raise ValueError('nonregular disposable output; retaining target')
             if not important(path, relative):
                 continue
-            saved = destination / relative
-            saved.parent.mkdir(parents=True, exist_ok=True)
-            before = digest(path)
-            copy_artifact(path, saved)
-            saved.chmod(stat.S_IMODE(mode))
-            if before != digest(saved) or before != digest(path):
-                raise OSError('verification artifact changed while saving')
-            records.append({'original': str(path), 'saved': str(saved), 'sha256': before})
+            yield path, destination / relative, mode
+
+
+def _save_one(item):
+    path, saved, mode = item
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    before = digest(path)
+    copy_artifact(path, saved)
+    saved.chmod(stat.S_IMODE(mode))
+    if before != digest(saved) or before != digest(path):
+        raise OSError('verification artifact changed while saving')
+    return {'original': str(path), 'saved': str(saved), 'sha256': before}
+
+
+def preserve(target, output):
+    destination = output / 'target-evidence'
+    destination.mkdir()
+    records = []
+    items = _artifacts(target, destination)
+    # 大量の証跡を一括投入せず、探索順で回収して全件成功後にだけ一覧を確定する。
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        while batch := list(islice(items, 64)):
+            records.extend(pool.map(_save_one, batch))
     save_json(output / 'target-evidence.json', records)
     return records

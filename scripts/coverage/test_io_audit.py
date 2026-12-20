@@ -83,12 +83,13 @@ class FilesystemAuditTests(unittest.TestCase):
             source=key[0]
             expected_role='root/component/inode' if source.endswith('io_paths.py') else (
                 'initial Mac' if source.endswith('capture_bundle.py') else (
-                'container physical' if (source.endswith(('native/build.py','native/probe.py')) or '/native/focus/' in source) else 'host physical'))
+                'container physical' if (source.endswith(('native/build.py','native/probe.py','native/presentation.py'))
+                                         or '/native/focus/' in source) else 'host physical'))
             self.assertIn(expected_role,rows[key]['responsibility'])
 
     def test_aliases_copy_which_samefile_open_and_stream_are_detected_without_execution(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);path=root/'scripts/coverage/fixture_reader.py';path.parent.mkdir(parents=True)
+            root=Path(directory).resolve();path=root/'scripts/coverage/fixture_reader.py';path.parent.mkdir(parents=True)
             path.write_text("""from pathlib import Path as P
 import shutil as fs
 from shutil import copy2 as clone

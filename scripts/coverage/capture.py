@@ -30,7 +30,9 @@ def environment(target):
     require(not any(result.get(n) for n in forbidden), "unreviewed compiler/tool override")
     require(result.get("RUSTFLAGS", "-D warnings") in ("", "-D warnings"), "unreviewed Rust flags")
     result.pop("KCU_IME_STATE_TRACE", None)
-    result.update(RUSTFLAGS="-D warnings", CARGO_TARGET_DIR=str(target), CARGO_INCREMENTAL="0", CARGO_BUILD_JOBS="2",
+    available = os.cpu_count() or 2
+    jobs = max(1, min(6, available - 1, int(result.get("CARGO_BUILD_JOBS", "6"))))
+    result.update(RUSTFLAGS="-D warnings", CARGO_TARGET_DIR=str(target), CARGO_INCREMENTAL="0", CARGO_BUILD_JOBS=str(jobs),
                   RUSTUP_TOOLCHAIN="1.100.1", CARGO_TERM_COLOR="never", DEBUGINFOD_URLS="")
     return result
 
