@@ -100,7 +100,7 @@ fn consume_rendered_kuc_texture(
         .set
         .values()
         .flatten()
-        .any(|delta| delta.image.size() == expected_size);
+        .any(|delta| delta.image.resolution() == expected_size);
     output.textures_delta.clear();
     if uploaded {
         Ok(())

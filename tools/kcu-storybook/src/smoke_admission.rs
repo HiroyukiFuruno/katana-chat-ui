@@ -46,9 +46,12 @@ mod tests {
     #[test]
     fn interactive_validation_does_not_require_or_create_a_native_display() {
         assert!(super::validate(false).is_ok());
-        if !cfg!(target_os = "linux") {
-            assert!(super::validate(true).is_err());
-        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn native_smoke_requires_linux() {
+        assert!(super::validate(true).is_err());
     }
 
     #[test]

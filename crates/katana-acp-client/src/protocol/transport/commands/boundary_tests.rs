@@ -33,7 +33,7 @@ fn poisoned_permission_reset_rejects_prompt_and_restores_idle_state() -> TestRes
         .block_on(async {
             let (transport, _peer) = Channel::duplex();
             Client
-                .builder()
+                .v1()
                 .connect_with(transport, async move |connection| {
                     assert_poison_does_not_leave_prompt_busy(&connection);
                     Ok(())
@@ -47,7 +47,7 @@ fn poisoned_permission_reset_rejects_prompt_and_restores_idle_state() -> TestRes
 fn dispatch_validates_permission_and_rejects_unsupported_prompt_before_busy() -> TestResult {
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
         let (transport, _peer) = Channel::duplex();
-        Client.builder().connect_with(transport, async move |connection| {
+        Client.v1().connect_with(transport, async move |connection| {
             let pending = PendingPermissions::default();
             let (sender, receiver) = tokio::sync::oneshot::channel();
             super::super::state::insert_permission(&pending, 9, sender)?;

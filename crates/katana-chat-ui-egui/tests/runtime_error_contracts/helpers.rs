@@ -61,7 +61,7 @@ impl Harness {
             .set
             .values()
             .flatten()
-            .any(|delta| delta.image.size() == [WIDTH as usize, HEIGHT as usize]);
+            .any(|delta| delta.image.resolution() == [WIDTH as usize, HEIGHT as usize]);
         output.textures_delta.clear();
         (result, uploaded)
     }

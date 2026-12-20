@@ -1,4 +1,4 @@
-use super::super::events::{event_input, is_paste, key_input_parts};
+use super::super::events::{event_input, is_paste, key_input_parts, unreported_control_v_parts};
 use floem::{
     event::Event,
     keyboard::{Key, Modifiers, NamedKey},
@@ -65,6 +65,68 @@ fn editing_keys_and_shortcuts_map_without_inserting_shortcut_text() {
         key_input_parts(&Key::Named(NamedKey::Escape), None, false, false, false),
         None
     );
+}
+
+#[test]
+fn ordinary_v_remains_text_without_primary_modifier() {
+    assert_eq!(
+        key_input_parts(&Key::Character("v".into()), Some("v"), false, false, false),
+        Some(Input::Text("v".into()))
+    );
+}
+
+#[test]
+fn linux_unreported_control_v_accepts_the_exact_observed_tuple() {
+    let key = Key::Character("v".into());
+    assert!(unreported_control_v_parts(
+        &key,
+        Some("V"),
+        &key,
+        Some("\u{16}"),
+        Modifiers::empty(),
+    ));
+}
+
+#[test]
+fn linux_unreported_control_v_rejects_other_key_tuples() {
+    for (logical, text, base, all_modifiers, modifiers) in [
+        ("c", Some("v"), "v", Some("\u{16}"), Modifiers::empty()),
+        ("v", Some("x"), "v", Some("\u{16}"), Modifiers::empty()),
+        ("v", Some("v"), "x", Some("\u{16}"), Modifiers::empty()),
+        ("v", Some("v"), "v", Some("\u{03}"), Modifiers::empty()),
+        ("v", Some("v"), "v", Some("\u{16}x"), Modifiers::empty()),
+        ("v", None, "v", Some("\u{16}"), Modifiers::empty()),
+        ("v", Some("v"), "v", None, Modifiers::empty()),
+        ("v", Some("v"), "v", Some("v"), Modifiers::empty()),
+        ("v", Some("日本語"), "v", Some("\u{16}"), Modifiers::empty()),
+    ] {
+        assert!(!unreported_control_v_parts(
+            &Key::Character(logical.into()),
+            text,
+            &Key::Character(base.into()),
+            all_modifiers,
+            modifiers,
+        ));
+    }
+}
+
+#[test]
+fn linux_unreported_control_v_rejects_extra_modifiers() {
+    for modifiers in [
+        Modifiers::SHIFT,
+        Modifiers::CONTROL,
+        Modifiers::ALT,
+        Modifiers::META,
+        Modifiers::ALTGR,
+    ] {
+        assert!(!unreported_control_v_parts(
+            &Key::Character("v".into()),
+            Some("v"),
+            &Key::Character("v".into()),
+            Some("\u{16}"),
+            modifiers,
+        ));
+    }
 }
 
 #[test]

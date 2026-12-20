@@ -1,5 +1,5 @@
 use super::*;
-use agent_client_protocol::schema::v1::SessionConfigSelectGroup;
+use agent_client_protocol::v1::schema::SessionConfigSelectGroup;
 
 #[test]
 fn boolean_options_remain_non_model_without_invented_choices() {

@@ -17,7 +17,10 @@ mod message_layout;
 mod selection;
 
 use input_bounds::{composer_bounds, normal_input};
-use layout::{build_tree, tree_layout};
+use layout::tree_layout;
+
+#[cfg(test)]
+mod measured_tests;
 
 struct TreeRaster {
     composer_bounds: UiRect,
@@ -106,19 +109,7 @@ fn tree_raster(
     viewport: ChatUiRuntimeViewport,
 ) -> Result<TreeRaster, ChatUiRuntimeError> {
     let layout = tree_layout(runtime, surface, viewport)?;
-    let tree = build_tree(
-        runtime,
-        surface,
-        viewport,
-        &layout,
-        TreeBuildState {
-            show_dropdown: true,
-            scroll_y: runtime.tree_scroll_y,
-            message_heights: &layout.message_heights,
-            history_row_heights: &layout.history_row_heights,
-            hide_thread: surface.history_panel.visible || runtime.open_dropdown.is_some(),
-        },
-    )?;
+    let tree = layout::measured_tree(runtime, surface, viewport, &layout, runtime.tree_scroll_y)?;
     let (bounds, input_hit) = if let Some(flow) = layout.flow {
         (flow.composer_bounds(), flow.input_hit)
     } else {

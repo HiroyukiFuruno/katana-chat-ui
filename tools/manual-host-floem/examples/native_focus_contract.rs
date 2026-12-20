@@ -19,30 +19,6 @@ use floem::{
 use katana_chat_ui::{ChatSession, ChatUiSurface};
 use katana_chat_ui_floem::{FloemChatView, FloemKucCallbacks};
 
-fn bounds(name: &'static str, id: ViewId) {
-    let rect = id.get_content_rect();
-    let layout = id.layout_rect();
-    record(
-        "view-bounds",
-        object([
-            ("name", name.into()),
-            ("x0", rect.x0.into()),
-            ("y0", rect.y0.into()),
-            ("x1", rect.x1.into()),
-            ("y1", rect.y1.into()),
-            ("layout_x0", layout.x0.into()),
-            ("layout_y0", layout.y0.into()),
-            ("layout_x1", layout.x1.into()),
-            ("layout_y1", layout.y1.into()),
-            (
-                "coordinate_space",
-                "Floem local content and window layout logical units; physical scale unknown"
-                    .into(),
-            ),
-        ]),
-    );
-}
-
 fn measure_composer(model: &ChatUiSurface) {
     let mut measurement = match katana_chat_ui::kuc::ChatUiRuntime::light(model) {
         Ok(runtime) => runtime,
@@ -65,7 +41,6 @@ fn measure_composer(model: &ChatUiSurface) {
                 "source",
                 "separate public runtime; not mounted private runtime observation".into(),
             ),
-            ("chat_top", 64.into()),
         ]),
     );
 }
@@ -83,7 +58,6 @@ fn observe_chat(chat: impl IntoView, id: ViewId) -> impl IntoView {
         record("chat-window-lost-focus", true);
         id.request_paint();
     })
-    .on_resize(move |_| bounds("chat", id))
 }
 
 fn mounted_chat(model: ChatUiSurface) -> (impl IntoView, ViewId) {
@@ -102,19 +76,19 @@ fn mounted_chat(model: ChatUiSurface) -> (impl IntoView, ViewId) {
         Err(error) => fatal(error),
     };
     let id = chat.id();
-    (observe_chat(input_observer::observe(chat), id), id)
+    (observe_chat(input_observer::observe(chat, "chat"), id), id)
 }
 
 fn sibling_control() -> impl IntoView {
     let sibling = button(label(|| "Move focus here"));
     let id = sibling.id();
-    sibling
+    let sibling = sibling
         .action(move || id.request_focus())
         .on_event_cont(EventListener::FocusGained, |_| {
             record("sibling-focus-gained", true);
         })
-        .on_resize(move |_| bounds("sibling", id))
-        .style(|style| style.width(240.0).height(44.0))
+        .style(|style| style.width(240.0).height(44.0));
+    input_observer::observe(sibling, "sibling")
 }
 
 fn quit_control() -> impl IntoView {

@@ -1,5 +1,22 @@
 ## ADDED Requirements
 
+### Requirement: external library followups do not block KCU publication
+こちらで公開を制御できない外部ライブラリの修正・PR提出・merge・公開をKCU先行公開の必須条件にしてはならない MUST。既知の外部依存表示問題#7/#11および初回Ctrl通知の互換公開版取込み#28は、本家対応後取込みの後続IssueとしてOpenで維持 MUST。KUCはこの外部依存の劣後方針と区別 MUST。KCU自身の必須品質・現行adapterの入力回帰・公開版受入を省略してはならない MUST。
+
+#### Scenario: a deferred upstream fix is not published
+- **WHEN** #7/#11の修正済み互換公開依存はまだ取得できないが、KCUの既存必須品質と公開前検査はすべて成功している
+- **THEN** 当該外部公開やIssue Closeを待たず、レビュー・CI・既存Actions公開・同公開版受入へ進める
+- **AND** 既知問題は未解決で後続Issueに残し、解決済みと報告しない
+
+#### Scenario: a new KCU failure is found
+- **WHEN** 必須検査でKCU側の新しい入力・描画・品質失敗を検出する
+- **THEN** 外部依存の劣後を理由に免除せず、最小再現と修正・再検証を行う
+
+#### Scenario: the canonical corrected dependency becomes available
+- **WHEN** 本家修正を含む正規registry版と互換依存経路を取得できる
+- **THEN** 後続Issueでsource/checksumと再現の修正前後を検証し、同sourceの実IME・原画・既存品質を確認して取込み版を公開する
+- **AND** 公開版の受入を確認するまで後続IssueをCloseしない
+
 ### Requirement: mandatory complete line coverage
 公開前のworkspace/all-featuresのRust line coverageは100%、未到達行は0でなければならない MUST。通常検査、pre-push、CI、releaseは同じ条件を使用 MUST。対象除外、分母縮小、低い閾値overrideで受入を成立させてはならない MUST。
 

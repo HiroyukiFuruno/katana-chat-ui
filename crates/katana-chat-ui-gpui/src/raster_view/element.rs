@@ -2,10 +2,22 @@ use std::sync::Arc;
 
 use gpui::{
     App, Bounds, Corners, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, Pixels, RenderImage, Style, Window, relative,
+    InspectorElementId, LayoutId, Pixels, RenderImage, Style, Window, relative,
 };
 
 use super::GpuiKucView;
+
+fn raster_stage(
+    stage: &str,
+    bounds: Bounds<Pixels>,
+    result: Result<(), impl std::fmt::Display>,
+) -> Option<()> {
+    result
+        .inspect_err(|error| {
+            eprintln!("GPUI KUC raster {stage} failed: {error} (bounds={bounds:?})");
+        })
+        .ok()
+}
 
 pub(super) struct KucRasterElement {
     view: Entity<GpuiKucView>,
@@ -14,14 +26,6 @@ pub(super) struct KucRasterElement {
 impl KucRasterElement {
     pub(super) fn new(view: Entity<GpuiKucView>) -> Self {
         Self { view }
-    }
-}
-
-impl IntoElement for KucRasterElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
     }
 }
 
@@ -59,13 +63,9 @@ impl Element for KucRasterElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        match self.view.update(cx, |view, _| view.redraw(bounds, window)) {
-            Ok(()) => self.view.read(cx).image.clone(),
-            Err(error) => {
-                eprintln!("GPUI KUC raster redraw failed: {error}");
-                None
-            }
-        }
+        let redraw = self.view.update(cx, |view, _| view.redraw(bounds, window));
+        raster_stage("redraw", bounds, redraw)?;
+        self.view.read(cx).image.clone()
     }
 
     fn paint(
@@ -84,10 +84,9 @@ impl Element for KucRasterElement {
             ElementInputHandler::new(bounds, self.view.clone()),
             cx,
         );
-        if let Some(image) = image.take()
-            && let Err(error) = window.paint_image(bounds, Corners::default(), image, 0, false)
-        {
-            eprintln!("GPUI KUC raster image paint failed: {error}");
+        if let Some(image) = image.take() {
+            let paint = window.paint_image(bounds, bounds, Corners::default(), image, 0, false);
+            let _ = raster_stage("image paint", bounds, paint);
         }
     }
 }

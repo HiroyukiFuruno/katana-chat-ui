@@ -1,6 +1,14 @@
 # KCU 0.2.3 再開時の引継ぎ
 
-更新日: 2026-11-21 JST。**人間の指示で中断中。引継ぎの作成は開発・公開の再開指示ではない。**
+更新日: 2026-11-28 JST。**2026-11-27の人間の「作業再開して」により開発を再開済み。**
+
+最新の人間指示: 制御不能な外部ライブラリの修正・PR提出・merge・公開をKCUの公開条件にしない。#7/#11は本家対応後に取り込む後続IssueとしてOpenで維持し、今回の完了は#22/#25/#26/#27・必須品質・公開版受入・整理で判断する。古い「全Issue Close」や外部公開待ちで先行releaseを再停止しない。KUCは別扱い。正式100%/missing0、native入力、review/CI/Actions、同公開版app/Storybookは維持する。未許可の商用unit故障注入は、この方針変更の許可には含まれない。
+
+Floem1095の本家修正後取込みも後続KCU #28へ分離済み。外部SDKの公開を待たず、現行KCUの限定入力分類と通常文字・IME・空/非空pasteを実検証する。過去の「#1095は延期対象外」は新規KCU入力失敗を免除しないという境界であり、本家公開をrelease必須に戻す根拠にはしない。
+
+再開後の証跡入口は `tmp/verification/resume-20261127/`。HEAD285c95c・source874の正式`just check`はhost-e2eの旧Usage横並び期待でactual101（coverage/native未到達）。その期待を現行の入力上配置・実rect・入力88/送信44/全文保持へ移管し、更新後7lockで`just host-e2e`がactual0となった。7lockの追加38版のchecksum/非yankedを確認し、全品質ゲートを新sourceで再実行する段階である。
+
+初回Ctrl通知に対応する公式winit修正3f82a6a（0.29.8以後）を特定し、forkの修正前sourceとの一致を照合して [Floem1095へ追記](https://github.com/lapce/floem/issues/1095#issuecomment-7221546537)した。forkへの取り込み・互換公開・公開版での再受入は未完。以下の保存地点・検証値は中断時の履歴として保持し、今回の正式合格へ流用しない。
 
 ## 最初に読むもの
 
@@ -68,7 +76,7 @@ native pointer freshnessの9ファイル案は通常treeへ採用済み、UNIT36
 
 ## 再開後の実行順
 
-1. **人間から再開指示を受けてから**、最新指示、上記OpenSpec・台帳・Git状態と実行中processを再確認する。既存release branch上で継続し、他sessionと重複実装しない。
+1. **再開指示（受領済み）を根拠に**、最新指示、上記OpenSpec・台帳・Git状態と実行中processを再確認する。既存release branch上で継続し、他sessionと重複実装しない。
 2. 7 manifest/lockとActionsの新しい公開更新を調査する。`docs/dependency-update.md` と `issues/25/dependency-update-evidence.json` の採否根拠を再利用し、非互換更新を機械的に強制しない。必要なら正規公開版へ更新し、source/checksumと7 lockを照合する。
 3. 独立して進められるcoverage残行とnative freshnessの実検証を進める。上流待ちへ全作業を寄せない。古い診断runnerのsource869b/旧image/旧binary引数をそのまま再実行せず、現在sourceと現在の公式入口へ結び直す。
 4. 既存 `rtk proxy just check` を最終sourceで回収する。入口はMac検査→Linux画像→公式coverage。coverage単独は `rtk proxy just coverage`。初めに `Justfile` / `just --list` を確認する。開始したbuild/test/CI/reviewは結果を回収し、失敗と未検証を残す。
@@ -85,4 +93,12 @@ native pointer freshnessの9ファイル案は通常treeへ採用済み、UNIT36
 - 別repo編集は対象Open Issue・外部編集許可・寄稿規約を確認する。lapce/winitのIssue無効例外は不許可のまま。親Issueを使って拒否を迂回せず、maintainerの公開権限を推測しない。
 - 最終リリースへ未公開path/git/patch overrideを残さず、旧ctext0.4.1案を再採用しない。
 - 元の単色画像1件だけは原因未確定の独立追跡での公開を人間が承認済み。新しい画像失敗・他の必須受入へ免除を広げない。
-- 他chatのread/send/waitはこのsessionでは禁止。Goalと元の開発taskはpausedを維持し、再開指示前に自動実行を戻さない。
+- 他chatのread/send/waitはこのsessionでは禁止。終了hook台帳では再開済みの現タスクと過去のpaused履歴を区別し、未検証を完了へ変更しない。
+
+## 2026-11-28 の追加回収と次工程
+
+再開後の `full-check-after-fix` は通常/E2E/Mac5/Linux15/Storybook smoke成功後、古いPython cache3件でactual2。生成cacheを根拠付きで削除し、同source874/7lockで `coverage-after-cache-cleanup` を実行、actual2/1599.834秒/source不変を回収した。新Macは11472行・11306到達・166未到達（約98.553%）。native4buildは全成功したが、focus2caseのpointer期待がwindow561,788/origin0,0、SDKが561,724で不一致。draft `v` も再現し、IME受入へは進んでいない。
+
+座標不一致の原因は、on_resize時のlayout_rectがcurrent更新前で、かつown originでなくchild unionであること。検証exampleを同一ViewIdのcompute_layout/window_origin+own sizeへ修正し、driverは固定chat_topを廃止した。receiverも完全geometry/window/composer/input導出を再計算する。独立P1の是正後レビューはP0/P1/P2ゼロ、focused Python19件、Floem clippy/check/test54件、input-x/y回帰2件成功。修正前の全Python288件は別の履歴であり、最終sourceの検査は再実行する。
+
+次はこのsourceを固定し、全Python unitと既存完全check/公式coverage/nativeを回収する。100%/0・実IME・公開・公開版consumer/app/対話Storybook・Issue Closeは引き続き未完。詳細は `tmp/verification/resume-20261127/RESUMED.md` と同 `native-pointer-origin-rca/`、`flow-input-y-regression/` を参照する。

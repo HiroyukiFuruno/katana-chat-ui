@@ -32,9 +32,7 @@ impl OllamaStreamDecoder {
         pending.extend_from_slice(chunk);
         while let Some(line_end) = pending.iter().position(|byte| *byte == b'\n') {
             let line = pending.drain(..=line_end).collect::<Vec<_>>();
-            let line = std::str::from_utf8(&line)
-                .map_err(|error| AcpError::Protocol(error.to_string()))?;
-            Self::process_line_event(line.trim(), on_event)?;
+            Self::process_line_event(&line, on_event)?;
         }
         Ok(())
     }
@@ -46,18 +44,16 @@ impl OllamaStreamDecoder {
     where
         OnEvent: FnMut(AiStreamEvent) -> Result<(), AcpError>,
     {
-        if pending.is_empty() {
-            return Ok(());
-        }
-        let line =
-            std::str::from_utf8(pending).map_err(|error| AcpError::Protocol(error.to_string()))?;
-        Self::process_line_event(line.trim(), on_event)
+        Self::process_line_event(pending, on_event)
     }
 
-    fn process_line_event<OnEvent>(line: &str, on_event: &mut OnEvent) -> Result<(), AcpError>
+    fn process_line_event<OnEvent>(bytes: &[u8], on_event: &mut OnEvent) -> Result<(), AcpError>
     where
         OnEvent: FnMut(AiStreamEvent) -> Result<(), AcpError>,
     {
+        let line = std::str::from_utf8(bytes)
+            .map_err(|error| AcpError::Protocol(error.to_string()))?
+            .trim();
         if line.is_empty() {
             return Ok(());
         }

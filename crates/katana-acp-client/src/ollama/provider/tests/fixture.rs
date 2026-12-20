@@ -37,20 +37,30 @@ pub(super) fn truncated_server(body: &str) -> TestResult<(String, ServerTask)> {
 }
 
 fn server_with_length(status: &str, body: &str, length: usize) -> TestResult<(String, ServerTask)> {
+    server_with_bytes(status, body.as_bytes(), length)
+}
+
+pub(super) fn invalid_utf8_server() -> TestResult<(String, ServerTask)> {
+    server_with_bytes("200 OK", b"\xff\n", 2)
+}
+
+fn server_with_bytes(status: &str, body: &[u8], length: usize) -> TestResult<(String, ServerTask)> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let endpoint = format!("http://{}", listener.local_addr()?);
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
-    );
+    let mut response = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n"
+    )
+    .into_bytes();
+    response.extend_from_slice(body);
     let task = thread::spawn(move || serve(listener, response));
     Ok((endpoint, task))
 }
 
-fn serve(listener: TcpListener, response: String) -> std::io::Result<String> {
+fn serve(listener: TcpListener, response: Vec<u8>) -> std::io::Result<String> {
     let (mut stream, _) = listener.accept()?;
     stream.set_read_timeout(Some(Duration::from_secs(REQUEST_READ_TIMEOUT_SECS)))?;
     let request = read_request(&mut stream)?;
-    stream.write_all(response.as_bytes())?;
+    stream.write_all(&response)?;
     String::from_utf8(request).map_err(std::io::Error::other)
 }
 

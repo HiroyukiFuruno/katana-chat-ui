@@ -15,12 +15,13 @@ use serde_json::Value;
 
 use super::diagnostics::{object, record};
 
-pub(super) fn observe<V: View>(inner: V) -> impl View {
-    InputObserver { inner }
+pub(super) fn observe<V: View>(inner: V, name: &'static str) -> impl View {
+    InputObserver { inner, name }
 }
 
 struct InputObserver<V> {
     inner: V,
+    name: &'static str,
 }
 
 impl<V: View> View for InputObserver<V> {
@@ -53,11 +54,14 @@ impl<V: View> View for InputObserver<V> {
     }
 
     fn compute_layout(&mut self, cx: &mut ComputeLayoutCx) -> Option<Rect> {
+        record_bounds(self.name, self.inner.id(), cx);
         self.inner.compute_layout(cx)
     }
 
     fn event_before_children(&mut self, cx: &mut EventCx, event: &Event) -> EventPropagation {
-        observe_input(self.inner.id(), event);
+        if self.name == "chat" {
+            observe_input(self.inner.id(), event);
+        }
         self.inner.event_before_children(cx, event)
     }
 
@@ -72,6 +76,31 @@ impl<V: View> View for InputObserver<V> {
     fn scroll_to(&mut self, cx: &mut AppState, target: ViewId, rect: Option<Rect>) -> bool {
         self.inner.scroll_to(cx, target, rect)
     }
+}
+
+fn record_bounds(name: &'static str, id: ViewId, cx: &ComputeLayoutCx) {
+    let Some(layout) = id.get_layout() else {
+        return;
+    };
+    let content = id.get_content_rect();
+    let origin = cx.window_origin();
+    let width = f64::from(layout.size.width);
+    let height = f64::from(layout.size.height);
+    record(
+        "view-bounds",
+        object([
+            ("name", name.into()),
+            ("x0", content.x0.into()),
+            ("y0", content.y0.into()),
+            ("x1", content.x1.into()),
+            ("y1", content.y1.into()),
+            ("layout_x0", origin.x.into()),
+            ("layout_y0", origin.y.into()),
+            ("layout_x1", (origin.x + width).into()),
+            ("layout_y1", (origin.y + height).into()),
+            ("geometry_source", "compute-layout-window-origin".into()),
+        ]),
+    );
 }
 
 fn observe_input(id: ViewId, event: &Event) {
@@ -121,32 +150,31 @@ fn logical_kind(key: &Key) -> &'static str {
 }
 
 fn record_key(kind: &str, key: &floem::keyboard::KeyEvent) {
+    let base = key.key.key_without_modifiers();
     record(
         kind,
         object([
             ("logical_kind", logical_kind(&key.key.logical_key).into()),
+            ("base_kind", logical_kind(&base).into()),
             ("text_kind", text_kind(key.key.text.as_deref()).into()),
-            (
-                "text_len",
-                key.key
-                    .text
-                    .as_ref()
-                    .map_or(Value::Null, |text| text.len().into()),
-            ),
+            ("text_len", text_len(key.key.text.as_deref())),
             (
                 "all_modifiers_text_kind",
                 text_kind(key.key.text_with_all_modifiers()).into(),
             ),
             (
                 "all_modifiers_text_len",
-                key.key
-                    .text_with_all_modifiers()
-                    .map_or(Value::Null, |text| text.len().into()),
+                text_len(key.key.text_with_all_modifiers()),
             ),
             ("control", key.modifiers.control().into()),
             ("meta", key.modifiers.meta().into()),
             ("alt", key.modifiers.alt().into()),
+            ("altgr", key.modifiers.altgr().into()),
             ("shift", key.modifiers.shift().into()),
         ]),
     );
+}
+
+fn text_len(text: Option<&str>) -> Value {
+    text.map_or(Value::Null, |text| text.len().into())
 }

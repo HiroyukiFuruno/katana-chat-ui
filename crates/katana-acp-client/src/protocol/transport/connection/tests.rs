@@ -1,9 +1,28 @@
-use super::*;
-use agent_client_protocol::schema::v1::{
-    AgentCapabilities, InitializeResponse, NewSessionResponse, PromptCapabilities,
-    SessionConfigOption, SessionConfigSelectOption,
+#[path = "event_assertions.rs"]
+mod event_assertions;
+#[path = "lifecycle.rs"]
+mod lifecycle;
+#[path = "process_failure.rs"]
+mod process_failure;
+#[path = "v2_rejection_tests.rs"]
+mod v2_rejection;
+
+use super::{initialize, start_session};
+use crate::protocol::transport::{
+    config_state::SessionConfigState,
+    state::PendingPermissions,
+    types::{AcpTransportCommand, AcpTransportEvent},
 };
-use agent_client_protocol::{Channel, Responder};
+use agent_client_protocol::schema::ProtocolVersion;
+use agent_client_protocol::v1::schema::{
+    AgentCapabilities, InitializeRequest, InitializeResponse, NewSessionRequest,
+    NewSessionResponse, PromptCapabilities, SessionConfigOption, SessionConfigSelectOption,
+};
+use agent_client_protocol::v1::{ConnectionTo, Responder};
+use agent_client_protocol::{Agent, Channel, Client};
+use std::path::PathBuf;
+use tokio::sync::mpsc;
+
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const EVENT_BUFFER: usize = 8;
 type ExchangeResult = (
@@ -71,7 +90,7 @@ async fn server(
     settings: Settings,
 ) -> Result<(), agent_client_protocol::Error> {
     Agent
-        .builder()
+        .v1()
         .on_receive_request(
             async move |request, responder, _| initialize_response(settings, request, responder),
             agent_client_protocol::on_receive_request!(),
@@ -95,7 +114,7 @@ async fn exchange(settings: Settings) -> TestResult<ExchangeResult> {
     commands.send(AcpTransportCommand::Close).await?;
     let (events, mut received) = mpsc::channel(EVENT_BUFFER);
     let client = Client
-        .builder()
+        .v1()
         .connect_with(client_transport, async move |connection| {
             let result = start_session(
                 connection,
@@ -117,91 +136,3 @@ async fn exchange(settings: Settings) -> TestResult<ExchangeResult> {
     }
     Ok((result, output))
 }
-
-#[test]
-fn initialized_session_projects_capabilities_config_and_close() -> TestResult {
-    run_test(async {
-        for configured in [false, true] {
-            let (result, events) = exchange(Settings {
-                fail_initialize: false,
-                fail_session: false,
-                configured,
-            })
-            .await?;
-            result?;
-            assert_session_events(&events, configured)?;
-        }
-        Ok(())
-    })
-}
-
-#[test]
-fn rejected_initialize_never_starts_session_and_session_error_preserves_initialize() -> TestResult {
-    run_test(async {
-        let (result, events) = exchange(Settings {
-            fail_initialize: true,
-            fail_session: false,
-            configured: false,
-        })
-        .await?;
-        assert!(result.is_err());
-        assert!(events.is_empty());
-        let (result, events) = exchange(Settings {
-            fail_initialize: false,
-            fail_session: true,
-            configured: false,
-        })
-        .await?;
-        assert!(result.is_err());
-        assert!(matches!(
-            events.as_slice(),
-            [AcpTransportEvent::Initialized { .. }]
-        ));
-        Ok(())
-    })
-}
-
-#[test]
-fn nonexistent_executable_reports_transport_error_then_closed() -> TestResult {
-    run_test(async {
-        let (_commands, command_rx) = mpsc::channel(1);
-        let (events, mut received) = mpsc::channel(EVENT_BUFFER);
-        run(
-            AcpStdioTransportConfig::new("/nonexistent-kcu-unit-agent", "/unit-workspace"),
-            command_rx,
-            events,
-        )
-        .await;
-        assert!(
-            matches!(received.recv().await, Some(AcpTransportEvent::TransportError { message }) if !message.is_empty())
-        );
-        assert_eq!(received.recv().await, Some(AcpTransportEvent::Closed));
-        assert!(received.recv().await.is_none());
-        Ok(())
-    })
-}
-
-fn assert_session_events(events: &[AcpTransportEvent], configured: bool) -> TestResult {
-    assert!(
-        matches!(&events[0], AcpTransportEvent::Initialized { protocol_version, image: true, embedded_context: true } if protocol_version == "1")
-    );
-    let AcpTransportEvent::SessionStarted {
-        session_id,
-        config_ids,
-        config_options,
-    } = &events[1]
-    else {
-        return Err("missing session event".into());
-    };
-    assert_eq!(session_id, "unit-session");
-    assert_eq!(config_ids.len(), usize::from(configured));
-    assert_eq!(config_options.len(), usize::from(configured));
-    if configured {
-        assert_eq!(config_options[0].current_value.as_deref(), Some("unit"));
-    }
-    assert_eq!(events.len(), 2);
-    Ok(())
-}
-
-#[path = "v2_rejection_tests.rs"]
-mod v2_rejection;

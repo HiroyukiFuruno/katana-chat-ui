@@ -2,12 +2,14 @@
 name = "manual-host-gpui"
 version = "0.0.0"
 edition = "2024"
+rust-version = "1.100.1"
 publish = false
 
 [workspace]
 
 [dependencies]
-gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "wayland", "x11"] }
 katana-chat-ui = { path = "../../crates/katana-chat-ui" }
 katana-chat-ui-gpui = { path = "../../crates/katana-chat-ui-gpui" }
 kcu-host-support = { path = "../host-support" }

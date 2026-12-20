@@ -42,18 +42,27 @@ impl AstLintRunner {
     }
 
     pub fn workspace_root() -> Result<PathBuf, String> {
-        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        match manifest_dir.parent().and_then(|it| it.parent()) {
-            Some(root) => Ok(root.to_path_buf()),
-            None => Err("workspace root was not found".to_string()),
-        }
+        Self::root_for_linter(Path::new(env!("CARGO_MANIFEST_DIR")))
+    }
+
+    fn root_for_linter(manifest_dir: &Path) -> Result<PathBuf, String> {
+        /* WHY: 移動済みの検査バイナリで、空の検査対象を正常と誤認しない。 */
+        manifest_dir
+            .ancestors()
+            .nth(2)
+            .filter(|root| root.join("Cargo.toml").is_file())
+            .filter(|root| Self::target_src_dirs(root).iter().all(|dir| dir.is_dir()))
+            .map(Path::to_path_buf)
+            .ok_or_else(|| format!("incomplete KCU workspace for {}", manifest_dir.display()))
     }
 
     pub fn target_src_dirs(root: &Path) -> Vec<PathBuf> {
         vec![
             root.join("crates/katana-acp-client/src"),
             root.join("crates/katana-chat-ui/src"),
+            root.join("crates/katana-chat-ui-egui/src"),
             root.join("crates/katana-chat-ui-floem/src"),
+            root.join("crates/katana-chat-ui-gpui/src"),
             root.join("crates/kcu-linter/src"),
         ]
     }

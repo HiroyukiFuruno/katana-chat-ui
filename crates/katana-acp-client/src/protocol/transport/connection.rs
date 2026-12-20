@@ -14,11 +14,12 @@ use super::{
     types::{AcpStdioTransportConfig, AcpTransportCommand, AcpTransportEvent},
 };
 use crate::{AcpError, protocol::AcpPromptCapabilities};
-use agent_client_protocol::schema::{
-    ProtocolVersion,
-    v1::{InitializeRequest, NewSessionRequest},
+use agent_client_protocol::schema::ProtocolVersion;
+use agent_client_protocol::v1::{
+    ConnectionTo,
+    schema::{InitializeRequest, NewSessionRequest},
 };
-use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client, ConnectionTo};
+use agent_client_protocol::{AcpAgent, AcpAgentConfig, Agent, Client};
 use callbacks::ConnectionCallbacks;
 use std::{collections::BTreeSet, path::PathBuf};
 use tokio::sync::mpsc;
@@ -54,7 +55,7 @@ async fn connect(
             .envs(config.env),
     );
     Client
-        .builder()
+        .v1()
         .on_receive_notification(
             async move |notification, _| notification_callbacks.notification(notification).await,
             agent_client_protocol::on_receive_notification!(),

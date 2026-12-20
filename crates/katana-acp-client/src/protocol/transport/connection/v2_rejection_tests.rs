@@ -1,8 +1,8 @@
 use super::*;
-use agent_client_protocol::schema::v2;
+use agent_client_protocol::v2::schema as v2;
 
 fn reply_with_v2(
-    responder: Responder<InitializeResponse>,
+    responder: agent_client_protocol::Responder<InitializeResponse>,
 ) -> Result<(), agent_client_protocol::Error> {
     let response = v2::InitializeResponse::new(
         ProtocolVersion::V2,
@@ -17,7 +17,6 @@ async fn v2_peer(
     finished: tokio::sync::oneshot::Receiver<()>,
 ) -> Result<(), agent_client_protocol::Error> {
     agent_client_protocol::Builder::new(Agent)
-        .without_acp_version_guard()
         .on_receive_request(
             async |_: InitializeRequest, responder, _| reply_with_v2(responder),
             agent_client_protocol::on_receive_request!(),
@@ -55,8 +54,8 @@ fn formal_v2_response_is_rejected_by_v1_initialize_boundary() -> TestResult {
         let server = tokio::spawn(v2_peer(server_transport, finished));
         /* WHY: SDKのwire guardと独立したinitialize自身の防御を正式V2型で検証する。 */
         agent_client_protocol::Builder::new(Client)
-            .without_acp_version_guard()
             .connect_with(client_transport, async move |connection| {
+                let connection = connection.into_protocol::<agent_client_protocol::V1>()?;
                 let result = assert_v2_rejected(&connection).await;
                 let _ = done.send(());
                 result

@@ -1,10 +1,10 @@
 use crate::raster_view::GpuiKucView;
-use gpui::{Context, ScrollDelta, ScrollWheelEvent, Window};
+use gpui::{Context, ScrollDelta, ScrollEvent, Window};
 use katana_chat_ui::kuc::ChatUiRuntimeInput;
 
 pub(crate) fn apply(
     view: &mut GpuiKucView,
-    event: &ScrollWheelEvent,
+    event: &ScrollEvent,
     window: &mut Window,
     cx: &mut Context<GpuiKucView>,
 ) {

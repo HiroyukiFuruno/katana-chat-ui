@@ -68,7 +68,7 @@ fn refocus_after_loss_accepts_new_preedit_and_commits_exactly_once() -> Result<(
     Ok(())
 }
 
-fn composing_view(
+pub(in crate::raster_view::host) fn composing_view(
     actions: Rc<RefCell<Vec<ChatUiAction>>>,
     drafts: Rc<RefCell<Vec<String>>>,
 ) -> Result<RasterChatView<impl Fn(ChatUiAction) + 'static, impl Fn(String) + 'static>, String> {
@@ -94,7 +94,7 @@ fn preedit(text: &str) -> Event {
     }
 }
 
-fn render_and_assert_marked(
+pub(in crate::raster_view::host) fn render_and_assert_marked(
     view: &mut RasterChatView<impl Fn(ChatUiAction) + 'static, impl Fn(String) + 'static>,
     marked: bool,
 ) -> Result<(), String> {

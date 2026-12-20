@@ -25,8 +25,11 @@ fn run(cx: &mut TestAppContext) -> Result<(), String> {
             Ok::<_, String>(bounds)
         })?;
         let mut element = KucRasterElement::new(view.clone());
+        assert!(element.source_location().is_none());
+        assert!(element.id().is_none());
         let image = element.prepaint(None, None, bounds, &mut (), window, app);
         assert!(image.is_none());
+        let _ = window.draw(app);
         view.update(app, |view, cx| view.set_surface(valid, cx));
         let image = element.prepaint(None, None, bounds, &mut (), window, app);
         assert!(image.is_some());

@@ -32,3 +32,42 @@ fn find_scroll(node: &UiNode) -> Option<&UiNode> {
     }
     node.children().iter().find_map(find_scroll)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{ChatUiRuntime, ChatUiRuntimeEffect, apply, find_scroll};
+    use crate::kuc::ChatUiRuntimeViewport;
+
+    #[test]
+    fn scroll_beyond_a_short_frame_does_not_repaint_or_move_content()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let surface =
+            crate::ChatUiSurface::from_render_model(&crate::ChatSession::new().render_model());
+        let mut runtime = ChatUiRuntime::light(&surface)?;
+        let frame = runtime.render(&surface, ChatUiRuntimeViewport::new(120, 32, 1.0))?;
+        let before = runtime.frame_scroll_y;
+        let mut effects = Vec::new();
+        for (x, y) in [(-1.0, 0.0), (120.0, 0.0), (0.0, -1.0), (0.0, 32.0)] {
+            assert!(apply(&mut runtime, &frame, x, y, 15, &mut effects));
+            assert_eq!(runtime.frame_scroll_y, before);
+            assert!(effects.is_empty());
+        }
+        let props = &find_scroll(frame.tree.root())
+            .ok_or("missing scroll")?
+            .props()
+            .scroll_area;
+        let limit = props.content_height.saturating_sub(props.viewport_height);
+        assert!(limit > 0);
+        assert!(apply(
+            &mut runtime,
+            &frame,
+            0.0,
+            0.0,
+            i32::MAX,
+            &mut effects
+        ));
+        assert_eq!(runtime.frame_scroll_y, Some(limit));
+        assert!(matches!(effects.as_slice(), [ChatUiRuntimeEffect::Repaint]));
+        Ok(())
+    }
+}

@@ -21,9 +21,9 @@ impl InlineCollector {
             NodeValue::SoftBreak | NodeValue::LineBreak => {
                 segments.push(InlineSegment::Text("\n".to_string()));
             }
-            NodeValue::Emph => Self::push_wrapped(node, segments, InlineSegment::Emphasis),
-            NodeValue::Strong => Self::push_wrapped(node, segments, InlineSegment::Strong),
-            NodeValue::Strikethrough => {
+            NodeValue::Emph(_) => Self::push_wrapped(node, segments, InlineSegment::Emphasis),
+            NodeValue::Strong(_) => Self::push_wrapped(node, segments, InlineSegment::Strong),
+            NodeValue::Strikethrough(_) => {
                 Self::push_wrapped(node, segments, InlineSegment::Strikethrough);
             }
             NodeValue::Link(link) => Self::push_link(node, segments, link.url),

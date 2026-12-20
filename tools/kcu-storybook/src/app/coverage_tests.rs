@@ -35,10 +35,9 @@ fn invalid_actions_report_errors_without_dispatching_provider_work() -> Result<(
     );
     assert!(app.output(42, HostActionKind::ApplyDiff).is_err());
     app.select_vendor("unsupported".into());
-    assert!(
-        app.error
-            .as_deref()
-            .is_some_and(|it| it.contains("unsupported Storybook vendor"))
+    assert_eq!(
+        app.error.as_deref(),
+        Some("unsupported Storybook vendor: unsupported")
     );
     app.select_vendor("github-copilot".into());
     assert!(app.error.is_none());
@@ -46,9 +45,18 @@ fn invalid_actions_report_errors_without_dispatching_provider_work() -> Result<(
         app.session.vendor_ui_state().active_vendor_id,
         "github-copilot"
     );
-    let mut unconfigured = StorybookApp::new(ChatSession::new(), false);
-    assert!(unconfigured.submit().is_err());
     Ok(())
+}
+
+#[test]
+fn unconfigured_submit_keeps_the_unsent_message() {
+    let mut unconfigured = StorybookApp::new(ChatSession::new(), false);
+    unconfigured.session.draft_mut().set_text("未送信");
+    assert_eq!(
+        unconfigured.submit(),
+        Err("provider is not configured".into())
+    );
+    assert_eq!(unconfigured.session.draft().text, "未送信");
 }
 
 #[test]

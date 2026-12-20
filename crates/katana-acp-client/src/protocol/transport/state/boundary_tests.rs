@@ -2,6 +2,19 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 use super::*;
 
 #[test]
+fn invalid_json_keys_show_the_section_name_without_leaking_input() {
+    let values = std::collections::BTreeMap::from([((1, 2), "confidential")]);
+    for label in ["入力", "端末情報", "内容"] {
+        let result = serde_json::to_string_pretty(&values);
+        assert!(result.is_err());
+        assert_eq!(
+            permission_json(label, result),
+            format!("提供された{label}:\n{label}を表示できません")
+        );
+    }
+}
+
+#[test]
 fn poisoned_permission_state_reports_errors_and_cancel_remains_safe() -> TestResult {
     let pending = PermissionFixture::poisoned();
     let (sender, _receiver) = oneshot::channel();
@@ -52,6 +65,19 @@ fn resolving_missing_and_disconnected_permission_preserves_failure_reason() -> T
         resolve_permission(&pending, 2, AcpPermissionDecision::Cancelled),
         Err("permission response receiver closed".into())
     );
+    Ok(())
+}
+
+#[test]
+fn permission_details_preserve_subagent_session_reference() -> TestResult {
+    let content: ToolCallContent =
+        serde_json::from_str(r#"{"type":"session","sessionId":"child-42"}"#)?;
+    let detail = permission_content_detail(&content);
+    let payload = detail
+        .strip_prefix("提供された内容:\n")
+        .ok_or("session detail missing")?;
+    let decoded: ToolCallContent = serde_json::from_str(payload)?;
+    assert_eq!(decoded, content);
     Ok(())
 }
 

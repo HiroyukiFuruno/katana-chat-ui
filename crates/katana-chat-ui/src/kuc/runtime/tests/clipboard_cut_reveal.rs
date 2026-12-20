@@ -9,6 +9,26 @@ const LINE_COUNT: usize = 24;
 const PADDING: i32 = 8;
 
 #[test]
+fn empty_clipboard_paste_preserves_selected_draft_without_effects()
+-> Result<(), Box<dyn std::error::Error>> {
+    let viewport = ChatUiRuntimeViewport::new(640, 900, 1.0);
+    let draft = "日本語🦀";
+    let source = surface(draft);
+    let mut runtime = ChatUiRuntime::light(&source)?;
+    let before = select_all(&mut runtime, &source, viewport)?;
+    let selection = &before.composer.text_surface;
+    assert_ne!(selection.selection_start, selection.selection_end);
+    let effects = runtime.dispatch(&before, ChatUiRuntimeInput::ClipboardPaste(String::new()))?;
+    assert!(effects.is_empty());
+    let after = runtime.render(&source, viewport)?;
+    let current = &after.composer.text_surface;
+    assert_eq!(after.composer.layout.text(), draft);
+    assert_eq!(current.selection_start, selection.selection_start);
+    assert_eq!(current.selection_end, selection.selection_end);
+    Ok(())
+}
+
+#[test]
 fn cut_reveals_empty_input_at_normal_height() -> Result<(), Box<dyn std::error::Error>> {
     exercise(ChatUiRuntimeViewport::new(640, 900, 1.0))
 }

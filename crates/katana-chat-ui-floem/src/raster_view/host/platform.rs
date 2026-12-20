@@ -24,15 +24,15 @@ where
 {
     pub(super) fn apply_clipboard(&mut self, effect: ChatUiRuntimeClipboard) {
         match effect {
-            ChatUiRuntimeClipboard::Read => self.paste(),
+            ChatUiRuntimeClipboard::Read => self.paste(Clipboard::get_contents().ok()),
             ChatUiRuntimeClipboard::Write(text) => {
                 let _ = Clipboard::set_contents(text);
             }
         }
     }
 
-    pub(super) fn paste(&mut self) {
-        let Ok(text) = Clipboard::get_contents() else {
+    pub(super) fn paste(&mut self, contents: Option<String>) {
+        let Some(text) = contents.filter(|text| !text.is_empty()) else {
             return;
         };
         self.dispatch(ChatUiRuntimeInput::ClipboardPaste(text));

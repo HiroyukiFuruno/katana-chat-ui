@@ -26,6 +26,22 @@ pub(super) async fn next(transport: &mut AcpStdioTransport) -> TestResult<AcpTra
         .ok_or_else(|| "unit event stream closed early".into())
 }
 
+#[test]
+fn transcript_rejects_a_truncated_second_record() -> TestResult {
+    let (_, trace) = fixture("truncated")?;
+    std::fs::write(&trace, "{\"fixture\":\"started\"}\n{\"event\":")?;
+    let result = transcript(&trace);
+    std::fs::remove_file(&trace)?;
+    std::fs::remove_dir(trace.parent().ok_or("missing trace directory")?)?;
+    let error = result.err().ok_or("accepted an incomplete transcript")?;
+    assert!(
+        error
+            .downcast_ref::<serde_json::Error>()
+            .is_some_and(|e| e.is_eof())
+    );
+    Ok(())
+}
+
 pub(super) fn transcript(trace: &Path) -> TestResult<Vec<serde_json::Value>> {
     let rows: Vec<serde_json::Value> = std::fs::read_to_string(trace)?
         .lines()

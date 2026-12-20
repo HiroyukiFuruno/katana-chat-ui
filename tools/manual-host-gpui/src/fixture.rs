@@ -84,11 +84,15 @@ pub(crate) fn open(fixture: Fixture, cx: &mut App) -> Result<(), String> {
         }),
         ..Default::default()
     };
-    cx.open_window(options, move |_, cx| {
+    let opening = cx.open_window(options, move |_, cx| {
         cx.new(|cx| FixtureHost::mount(runtime, surface, cx))
+    });
+    cx.spawn(async move |cx| match opening.await {
+        Ok(_) => cx.update(|cx| cx.activate(true)),
+        Err(error) => super::fatal_fixture(&error.to_string()),
     })
-    .map(|_| ())
-    .map_err(|error| error.to_string())
+    .detach();
+    Ok(())
 }
 
 struct FixtureHost {

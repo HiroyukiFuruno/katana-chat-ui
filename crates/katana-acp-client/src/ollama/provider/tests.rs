@@ -1,4 +1,5 @@
 mod fixture;
+mod stream_error_tests;
 use super::*;
 use fixture::{TestResult, join, request, run, server};
 

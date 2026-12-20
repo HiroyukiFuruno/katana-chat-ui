@@ -1,5 +1,5 @@
 use super::types::{AcpConfigValue, AcpSessionConfig, AcpSessionConfigCategory};
-use agent_client_protocol::schema::v1::{
+use agent_client_protocol::v1::schema::{
     SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
     SessionConfigSelectOptions,
 };
@@ -12,12 +12,11 @@ pub(super) fn project_config_options(options: Vec<SessionConfigOption>) -> Vec<A
 }
 
 fn project_config_option(option: SessionConfigOption) -> AcpSessionConfig {
-    let (current_value, values) = match option.kind {
-        SessionConfigKind::Select(select) => (
-            Some(select.current_value.to_string()),
-            select_options(select.options),
-        ),
-        SessionConfigKind::Boolean(_) | _ => (None, Vec::new()),
+    let (current_value, choices) = match option.kind {
+        SessionConfigKind::Select(select) => {
+            (Some(select.current_value.to_string()), Some(select.options))
+        }
+        _ => (None, None),
     };
     let category = if matches!(option.category, Some(SessionConfigOptionCategory::Model)) {
         AcpSessionConfigCategory::Model
@@ -29,22 +28,23 @@ fn project_config_option(option: SessionConfigOption) -> AcpSessionConfig {
         name: option.name,
         category,
         current_value,
-        values,
+        values: select_options(choices),
     }
 }
 
-fn select_options(options: SessionConfigSelectOptions) -> Vec<AcpConfigValue> {
+fn select_options(options: Option<SessionConfigSelectOptions>) -> Vec<AcpConfigValue> {
     match options {
-        SessionConfigSelectOptions::Ungrouped(items) => project_values(items),
-        SessionConfigSelectOptions::Grouped(groups) => groups
-            .into_iter()
-            .flat_map(|group| project_values(group.options))
-            .collect(),
+        Some(SessionConfigSelectOptions::Ungrouped(items)) => project_values(items),
+        Some(SessionConfigSelectOptions::Grouped(groups)) => {
+            project_values(groups.into_iter().flat_map(|group| group.options))
+        }
         _ => Vec::new(),
     }
 }
 
-fn project_values(values: Vec<SessionConfigSelectOption>) -> Vec<AcpConfigValue> {
+fn project_values(
+    values: impl IntoIterator<Item = SessionConfigSelectOption>,
+) -> Vec<AcpConfigValue> {
     values
         .into_iter()
         .map(|value| AcpConfigValue {
@@ -57,7 +57,7 @@ fn project_values(values: Vec<SessionConfigSelectOption>) -> Vec<AcpConfigValue>
 #[cfg(test)]
 mod tests {
     use super::project_config_options;
-    use agent_client_protocol::schema::v1::{
+    use agent_client_protocol::v1::schema::{
         SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
     };
 

@@ -4,18 +4,22 @@ pub(crate) struct StorybookArgs {
 }
 
 impl StorybookArgs {
-    pub(crate) fn parse(mut values: impl Iterator<Item = String>) -> Self {
-        match (values.next().as_deref(), values.next()) {
-            (None, None) => Self { smoke: false },
-            (Some("--smoke"), None) => Self { smoke: true },
-            _ => usage(),
+    pub(crate) fn from_env() -> Self {
+        let values: Vec<_> = std::env::args().skip(1).take(2).collect();
+        let Some(args) = Self::parse(&values) else {
+            eprintln!("usage: kcu-storybook [--smoke]");
+            std::process::exit(2)
+        };
+        args
+    }
+
+    fn parse(values: &[String]) -> Option<Self> {
+        match values {
+            [] => Some(Self { smoke: false }),
+            [flag] if flag == "--smoke" => Some(Self { smoke: true }),
+            _ => None,
         }
     }
-}
-
-fn usage() -> ! {
-    eprintln!("usage: kcu-storybook [--smoke]");
-    std::process::exit(2)
 }
 
 #[cfg(test)]
@@ -25,12 +29,17 @@ mod tests {
     #[test]
     fn parses_interactive_and_smoke_modes() {
         assert_eq!(
-            StorybookArgs::parse(Vec::<String>::new().into_iter()),
-            StorybookArgs { smoke: false }
+            StorybookArgs::parse(&[]),
+            Some(StorybookArgs { smoke: false })
         );
         assert_eq!(
-            StorybookArgs::parse(vec!["--smoke".to_string()].into_iter()),
-            StorybookArgs { smoke: true }
+            StorybookArgs::parse(&["--smoke".into()]),
+            Some(StorybookArgs { smoke: true })
+        );
+        assert_eq!(StorybookArgs::parse(&["--other".into()]), None);
+        assert_eq!(
+            StorybookArgs::parse(&["--smoke".into(), "--smoke".into()]),
+            None
         );
     }
 }

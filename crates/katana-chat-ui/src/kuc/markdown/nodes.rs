@@ -133,3 +133,21 @@ fn code_node(code: &crate::CodeBlock, node_id: &str) -> UiNode {
             language,
         ))
 }
+
+#[cfg(test)]
+mod table_tests {
+    use super::{TableBlock, TextBlock, table_node};
+
+    #[test]
+    fn headerless_table_starts_with_the_first_data_row() {
+        let table = TableBlock {
+            headers: Vec::new(),
+            rows: vec![vec![TextBlock::from_text("本文")]],
+        };
+        let node = table_node(&table, "table");
+        assert_eq!(node.children().len(), 1);
+        let row = &node.children()[0];
+        assert_eq!(row.id().as_str(), "table.row.0");
+        assert_eq!(row.children()[0].id().as_str(), "table.row.0.cell.0");
+    }
+}

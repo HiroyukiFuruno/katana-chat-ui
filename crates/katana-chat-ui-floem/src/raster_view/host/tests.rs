@@ -1,6 +1,6 @@
 mod actions;
 mod fixture;
-mod focus_loss;
+pub(super) mod focus_loss;
 mod repeat;
 
 use std::{cell::RefCell, rc::Rc};
@@ -15,6 +15,22 @@ use katana_chat_ui::ChatUiAction;
 
 use super::{super::events::event_input, RasterChatView};
 use fixture::{assert_preview, callbacks, ready_surface, view_with_draft, viewport};
+
+#[test]
+fn before_layout_unrelated_updates_do_not_drop_the_draft() -> Result<(), String> {
+    use floem::reactive::SignalGet;
+
+    let mut view = view_with_draft("未送信")?;
+    view.receive_focus_update(&42_u32);
+    assert!(view.refresh(view.viewport()).is_none());
+    assert!(view.image.is_none());
+    assert!(view.frame.is_none());
+    assert_eq!(view.draft.get_untracked(), "未送信");
+    view.render(viewport()).map_err(|error| error.to_string())?;
+    assert!(view.image.is_some());
+    assert_eq!(view.draft.get_untracked(), "未送信");
+    Ok(())
+}
 
 #[test]
 fn headless_refreshes_the_kuc_raster_before_native_paint() -> Result<(), String> {

@@ -67,6 +67,24 @@ fn report_preserves_every_location_and_repair_hint() {
 }
 
 #[test]
+fn incomplete_workspace_cannot_pass_with_no_lint_targets() -> std::io::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let root = directory.path();
+    let manifest = root.join("crates/kcu-linter");
+    assert!(AstLintRunner::root_for_linter(&manifest).is_err());
+    std::fs::write(root.join("Cargo.toml"), "[workspace]")?;
+    assert!(AstLintRunner::root_for_linter(&manifest).is_err());
+    for dir in AstLintRunner::target_src_dirs(root) {
+        std::fs::create_dir_all(dir)?;
+    }
+    assert_eq!(
+        AstLintRunner::root_for_linter(&manifest),
+        Ok(root.to_owned())
+    );
+    Ok(())
+}
+
+#[test]
 fn workspace_layout_and_empty_report_are_accepted() -> Result<(), String> {
     let root = AstLintRunner::workspace_root()?;
     assert!(root.join("Cargo.toml").is_file());

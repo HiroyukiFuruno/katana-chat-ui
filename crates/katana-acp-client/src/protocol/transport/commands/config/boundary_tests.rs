@@ -10,7 +10,7 @@ fn unadvertised_config_rejection_is_delivered_without_stopping_worker() -> TestR
         .block_on(async {
             let (transport, _peer) = Channel::duplex();
             Client
-                .builder()
+                .v1()
                 .connect_with(transport, async move |connection| {
                     assert_unadvertised_config(&connection).await
                 })
@@ -68,7 +68,7 @@ fn rejected_config_publication_reports_ui_disconnect() -> TestResult {
             let error = result
                 .err()
                 .ok_or("disconnected UI must reject publication")?;
-            assert_eq!(error.code, agent_client_protocol::ErrorCode::InternalError);
+            assert_eq!(error.code, agent_client_protocol::ErrorCode::INTERNAL_ERROR);
             assert_eq!(
                 error
                     .data
@@ -83,7 +83,7 @@ fn rejected_config_publication_reports_ui_disconnect() -> TestResult {
 fn bounded_config_queue_rejects_overflow_and_worker_stops_when_ui_disconnects() -> TestResult {
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
         let (transport, _peer) = Channel::duplex();
-        Client.builder().connect_with(transport, async move |connection| {
+        Client.v1().connect_with(transport, async move |connection| {
             let configs = SessionConfigState::default();
             let (events, received) = mpsc::channel(1);
             let (queue, _requests) = mpsc::channel(1);

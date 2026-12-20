@@ -1,13 +1,13 @@
 use crate::{
     args::StorybookArgs,
-    scenario::{STORYBOOK_HISTORY_ID, provider_label, seeded_session, vendor_state},
+    error::{StorybookResult, capture_error, session_step},
+    scenario::{STORYBOOK_HISTORY_ID, seeded_session},
 };
 use eframe::egui;
-use katana_chat_ui::{
-    Attachment, ChatSession, ChatUiHistorySessionSurface, ChatUiSurface, CommandLaunchKind,
-    HostActionKind,
-};
-use katana_chat_ui_egui::{EguiChatController, EguiChatView};
+use katana_chat_ui::{ChatSession, ChatUiHistorySessionSurface, ChatUiSurface};
+use katana_chat_ui_egui::EguiChatView;
+
+mod controller;
 
 const WINDOW_WIDTH: f32 = 1280.0;
 const WINDOW_HEIGHT: f32 = 900.0;
@@ -68,30 +68,25 @@ impl StorybookApp {
         surface
     }
 
-    fn reset(&mut self) -> Result<(), String> {
+    fn reset(&mut self) -> StorybookResult<()> {
         self.session = seeded_session()?;
         self.history_visible = false;
         Ok(())
     }
 
-    fn submit_fixture_reply(&mut self) -> Result<(), String> {
-        self.session
-            .submit_draft()
-            .map_err(|error| error.to_string())?;
-        self.session
-            .start_assistant_stream("Storybook の固定応答です。")
-            .map_err(|error| error.to_string())?;
-        self.session
-            .append_assistant_chunk(
-                "\n\n実 provider へ送信せず、KUC の入力・送信・表示経路だけを確認できます。",
-            )
-            .map_err(|error| error.to_string())?;
-        self.session
-            .finish_assistant_message()
-            .map_err(|error| error.to_string())
+    fn submit_fixture_reply(&mut self) -> StorybookResult<()> {
+        session_step(self.session.submit_draft())?;
+        session_step(
+            self.session
+                .start_assistant_stream("Storybook の固定応答です。"),
+        )?;
+        session_step(self.session.append_assistant_chunk(
+            "\n\n実 provider へ送信せず、KUC の入力・送信・表示経路だけを確認できます。",
+        ))?;
+        session_step(self.session.finish_assistant_message())
     }
 
-    fn select_control_value(&mut self, key: String, value: String) -> Result<(), String> {
+    fn select_control_value(&mut self, key: String, value: String) -> StorybookResult<()> {
         let mut state = self.session.vendor_ui_state().clone();
         let selected = match key.as_str() {
             "model" => (&state.model_options, &mut state.selected_model),
@@ -125,7 +120,8 @@ impl eframe::App for StorybookApp {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         let surface = self.surface();
         let mut view = std::mem::take(&mut self.view);
-        self.error = view.render(ui, &surface, self).err();
+        let result = view.render(ui, &surface, self);
+        capture_error(&mut self.error, result);
         self.view = view;
         if let Some(error) = &self.error {
             ui.label(error);
@@ -134,143 +130,5 @@ impl eframe::App for StorybookApp {
     }
 }
 
-impl EguiChatController for StorybookApp {
-    fn composer_text_mut(&mut self) -> &mut String {
-        &mut self.session.draft_mut().text
-    }
-
-    fn attach(&mut self) {
-        self.session.draft_mut().add_attachment(Attachment::text(
-            STORYBOOK_ATTACHMENT,
-            "# Storybook attachment\n\nprovider-free fixture",
-        ));
-    }
-
-    fn submit(&mut self) -> Result<(), String> {
-        self.submit_fixture_reply()
-    }
-
-    fn stop(&mut self) -> Result<(), String> {
-        self.session
-            .finish_assistant_message()
-            .map_err(|error| error.to_string())
-    }
-
-    fn new_chat(&mut self) {
-        self.error = self.reset().err();
-    }
-
-    fn history(&mut self) {
-        self.history_visible = !self.history_visible;
-    }
-
-    fn select_vendor(&mut self, vendor_id: String) {
-        self.error = (|| {
-            self.session
-                .set_provider_configured(provider_label(&vendor_id)?);
-            self.session.set_vendor_ui_state(vendor_state(&vendor_id)?);
-            Ok(())
-        })()
-        .err();
-    }
-
-    fn select_control(&mut self, key: String, value: String) {
-        self.error = self.select_control_value(key, value).err();
-    }
-
-    fn remove_attachment(&mut self, index: usize) -> Result<(), String> {
-        self.session
-            .draft_mut()
-            .remove_attachment(index)
-            .map(|_| ())
-            .ok_or_else(|| format!("missing Storybook attachment: {index}"))
-    }
-
-    fn select_history(&mut self, session_id: String) -> Result<(), String> {
-        if session_id != STORYBOOK_HISTORY_ID {
-            return Err(format!("unknown Storybook history: {session_id}"));
-        }
-        self.reset()
-    }
-
-    fn select_slash_command(
-        &mut self,
-        entry_id: String,
-        _: CommandLaunchKind,
-    ) -> Result<(), String> {
-        Err(format!(
-            "Storybook does not define slash command: {entry_id}"
-        ))
-    }
-
-    fn output(&mut self, output_id: u64, _: HostActionKind) -> Result<(), String> {
-        Err(format!(
-            "Storybook does not define output action: {output_id}"
-        ))
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::StorybookApp;
-    use crate::scenario::{STORYBOOK_HISTORY_ID, seeded_session};
-    use katana_chat_ui::{MessageRole, MessageStatus};
-    use katana_chat_ui_egui::EguiChatController;
-
-    #[test]
-    fn submit_clears_draft_and_adds_completed_fixture_response() -> Result<(), String> {
-        let mut app = StorybookApp::new(seeded_session()?, false);
-        app.composer_text_mut().push_str(" 日本語入力");
-        app.submit()?;
-
-        let surface = app.surface();
-        let latest = surface
-            .messages
-            .last()
-            .ok_or("Storybook fixture response is missing")?;
-        assert!(surface.composer.text.is_empty());
-        assert_eq!(latest.role, MessageRole::Assistant);
-        assert_eq!(latest.status, MessageStatus::Complete);
-        Ok(())
-    }
-
-    #[test]
-    fn vendor_selection_includes_local_katanagent() -> Result<(), String> {
-        let mut app = StorybookApp::new(seeded_session()?, false);
-        app.select_vendor("katanagent".to_string());
-        assert_eq!(app.surface().vendor_bar.active_vendor_id, "katanagent");
-        Ok(())
-    }
-
-    #[test]
-    fn model_selection_updates_the_rendered_control() -> Result<(), String> {
-        let mut app = StorybookApp::new(seeded_session()?, false);
-        app.select_vendor("codex-cli".to_string());
-        app.select_control("model".to_string(), "gpt-5.5".to_string());
-
-        let surface = app.surface();
-        let control = surface
-            .vendor_bar
-            .controls
-            .iter()
-            .find(|control| control.key == "model")
-            .ok_or("Storybook model control is missing")?;
-        assert_eq!(control.value, "gpt-5.5");
-        Ok(())
-    }
-
-    #[test]
-    fn selecting_storybook_history_resets_the_fixture_and_closes_history() -> Result<(), String> {
-        let mut app = StorybookApp::new(seeded_session()?, false);
-        app.history();
-        assert!(app.surface().history_panel.visible);
-
-        app.select_history(STORYBOOK_HISTORY_ID.to_string())?;
-
-        let surface = app.surface();
-        assert!(!surface.history_panel.visible);
-        assert!(surface.composer.text.is_empty());
-        assert_eq!(surface.messages.len(), 2);
-        Ok(())
-    }
-}
+mod tests;

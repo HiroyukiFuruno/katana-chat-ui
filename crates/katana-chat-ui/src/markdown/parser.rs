@@ -116,7 +116,7 @@ fn table_cells(row: Node<'_>) -> Vec<TextBlock> {
 }
 
 fn is_header_row(row: Node<'_>) -> bool {
-    matches!(row.data.borrow().value, NodeValue::TableRow(true))
+    matches!(row.data.borrow().value, NodeValue::TableRow(ref table_row) if table_row.header)
 }
 
 #[cfg(test)]

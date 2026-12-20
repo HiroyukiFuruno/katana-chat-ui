@@ -1,4 +1,4 @@
-use agent_client_protocol::schema::v1::{ContentBlock, SessionUpdate, ToolKind};
+use agent_client_protocol::v1::schema::{ContentBlock, SessionUpdate, ToolKind};
 use katana_acp_client::protocol::{
     AcpPermissionContext, AcpPermissionOption, AcpSessionConfig, AcpSessionConfigCategory,
     AcpTransportEvent,

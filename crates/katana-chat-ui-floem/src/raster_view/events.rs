@@ -1,6 +1,6 @@
 use floem::{
     event::Event,
-    keyboard::{Key, NamedKey},
+    keyboard::{Key, KeyEventExtModifierSupplement, Modifiers, NamedKey},
 };
 use katana_chat_ui::kuc::{ChatUiRuntimeCompositionPhase, ChatUiRuntimeInput, ChatUiRuntimeKey};
 
@@ -54,8 +54,7 @@ pub(super) fn is_paste(event: &Event) -> bool {
     let Event::KeyDown(event) = event else {
         return false;
     };
-    matches!(&event.key.logical_key, Key::Character(value)
-        if primary(event) && value.eq_ignore_ascii_case("v"))
+    paste_shortcut(event)
 }
 
 fn composition(
@@ -78,6 +77,41 @@ fn key_input(event: &floem::keyboard::KeyEvent) -> Option<ChatUiRuntimeInput> {
         primary(event),
         event.key.repeat,
     )
+}
+
+fn paste_shortcut(event: &floem::keyboard::KeyEvent) -> bool {
+    matches!(&event.key.logical_key, Key::Character(value)
+        if primary(event) && value.eq_ignore_ascii_case("v"))
+        || unreported_linux_control_v(event)
+}
+
+fn unreported_linux_control_v(event: &floem::keyboard::KeyEvent) -> bool {
+    cfg!(target_os = "linux")
+        && unreported_control_v_parts(
+            &event.key.logical_key,
+            event.key.text.as_deref(),
+            &event.key.key_without_modifiers(),
+            event.key.text_with_all_modifiers(),
+            event.modifiers,
+        )
+}
+
+pub(super) fn unreported_control_v_parts(
+    logical_key: &Key,
+    text: Option<&str>,
+    key_without_modifiers: &Key,
+    text_with_all_modifiers: Option<&str>,
+    modifiers: Modifiers,
+) -> bool {
+    matches!(logical_key, Key::Character(value) if value.eq_ignore_ascii_case("v"))
+        && matches!(text, Some(value) if value.eq_ignore_ascii_case("v"))
+        && matches!(key_without_modifiers, Key::Character(value) if value.eq_ignore_ascii_case("v"))
+        && text_with_all_modifiers == Some("\u{16}")
+        && !modifiers.control()
+        && !modifiers.meta()
+        && !modifiers.alt()
+        && !modifiers.altgr()
+        && !modifiers.shift()
 }
 
 pub(super) fn key_input_parts(

@@ -4,11 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+rust-version = "1.96.0"
 authors.workspace = true
 publish = false
 
 [dependencies]
-eframe = "0.37.0"
+eframe = "0.38.1"
 katana-chat-ui = { path = "../../crates/katana-chat-ui" }
 katana-chat-ui-egui = { path = "../../crates/katana-chat-ui-egui" }

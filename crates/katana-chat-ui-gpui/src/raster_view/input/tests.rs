@@ -79,6 +79,7 @@ fn key_down(is_held: bool, command: bool) -> KeyDownEvent {
             key_char: None,
         },
         is_held,
+        prefer_character_input: false,
     }
 }
 

@@ -34,6 +34,27 @@ fn real_document_input_x_overflow_is_atomic_and_normal_area_recovers()
 }
 
 #[test]
+fn real_document_input_y_overflow_is_atomic_and_normal_area_recovers()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (surface, mut runtime) = fixture()?;
+    let tree = composer_tree();
+    let origin = usize::try_from(i64::from(i32::MAX) + 1)?;
+    let hits = document_hits(&runtime, &tree, area(usize::from(FRAME_SIDE), origin));
+    let input = hits
+        .iter()
+        .find(|hit| hit.node_id.as_str() == "chat.composer.input")
+        .ok_or("composer input hit missing")?;
+    assert_eq!(input.rect.y, origin);
+    assert_missing(measure(&mut runtime, &surface, &hits));
+    assert_eq!(runtime.frame_scroll_y, None);
+    assert_eq!(runtime.flow_panel, None);
+    let normal = document_hits(&runtime, &tree, area(usize::from(FRAME_SIDE), 0));
+    let layout = measure(&mut runtime, &surface, &normal)?;
+    assert_recovered(&layout);
+    Ok(())
+}
+
+#[test]
 fn real_document_submit_bottom_overflow_recovers_at_normal_origin()
 -> Result<(), Box<dyn std::error::Error>> {
     let (_, runtime) = fixture()?;

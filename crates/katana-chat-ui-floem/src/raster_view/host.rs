@@ -12,6 +12,7 @@ use katana_chat_ui::{
 
 use super::{FloemKucCallbacks, image::image};
 
+mod chord;
 mod focus;
 mod ime_trace;
 mod platform;
@@ -28,6 +29,7 @@ pub(super) struct RasterChatView<OnAction, OnDraft> {
     image: Option<floem::peniko::Image>,
     image_hash: Vec<u8>,
     ime_trace_seq: u64,
+    control: chord::ControlPress,
 }
 
 impl<OnAction, OnDraft> RasterChatView<OnAction, OnDraft>
@@ -60,15 +62,19 @@ where
             image: None,
             image_hash: Vec::new(),
             ime_trace_seq: 0,
+            control: chord::ControlPress::default(),
         })
     }
 
-    fn refresh(&mut self) -> Result<bool, ChatUiRuntimeError> {
-        let Some(viewport) = self.viewport() else {
-            return Ok(false);
-        };
-        self.render(viewport)?;
-        Ok(true)
+    fn refresh(
+        &mut self,
+        viewport: Option<ChatUiRuntimeViewport>,
+    ) -> Option<&floem::peniko::Image> {
+        if let Err(error) = self.render(viewport?) {
+            self.report_runtime_error(error);
+            return None;
+        }
+        self.image.as_ref()
     }
 
     fn render(&mut self, viewport: ChatUiRuntimeViewport) -> Result<(), ChatUiRuntimeError> {
@@ -102,14 +108,11 @@ where
     }
 
     fn dispatch(&mut self, input: ChatUiRuntimeInput) {
-        if self.frame.is_none()
-            && let Err(error) = self.refresh()
-        {
-            self.report_runtime_error(error);
-            return;
+        if self.frame.is_none() {
+            self.refresh(self.viewport());
         }
-        if let Some(frame) = self.frame.clone() {
-            match self.runtime.dispatch(&frame, input) {
+        if let Some(frame) = &self.frame {
+            match self.runtime.dispatch(frame, input) {
                 Ok(effects) => self.apply_effects(effects),
                 Err(error) => self.report_runtime_error(error),
             }

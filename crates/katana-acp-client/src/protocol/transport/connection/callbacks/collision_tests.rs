@@ -7,7 +7,7 @@ const EVENT_TIMEOUT_SECS: u64 = 5;
 
 async fn permission_agent(transport: Channel) -> Result<(), agent_client_protocol::Error> {
     Agent
-        .builder()
+        .v1()
         .connect_with(transport, async move |connection| {
             assert!(matches!(
                 request_permission(&connection).await?,

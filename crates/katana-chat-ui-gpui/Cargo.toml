@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-rust-version.workspace = true
+rust-version = "1.100.1"
 authors.workspace = true
 description = "GPUI adapter for the standard katana-chat-ui surface."
 
@@ -12,13 +12,9 @@ description = "GPUI adapter for the standard katana-chat-ui surface."
 path = "src/lib.rs"
 
 [dependencies]
-gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+gpui = "0.3.0"
 image = { version = "0.25.10", default-features = false }
-katana-chat-ui = { path = "../katana-chat-ui", version = "0.2.3" }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-# xattr 0.2.3 は libc 0.2.190 以降で削除された Linux ENOATTR を参照する。
-libc = "=0.2.189"
+katana-chat-ui = { path = "../katana-chat-ui", version = "0.3.0" }
 
 [dev-dependencies]
-gpui = { version = "0.2.2", features = ["test-support"] }
+gpui = { version = "0.3.0", features = ["test-support"] }

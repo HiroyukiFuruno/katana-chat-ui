@@ -31,8 +31,7 @@ struct Baseline {
 }
 
 #[test]
-fn dependency_migration_preserves_preexisting_markdown_meaning()
--> Result<(), Box<dyn std::error::Error>> {
+fn markdown_matches_v0_3_semantic_contract() -> Result<(), Box<dyn std::error::Error>> {
     let cases: Vec<Baseline> = serde_json::from_str(include_str!("migration.json"))?;
     assert_eq!(cases.len(), CASE_NAMES.len());
     let names: BTreeSet<_> = cases.iter().map(|case| case.name.clone()).collect();

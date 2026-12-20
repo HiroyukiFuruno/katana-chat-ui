@@ -5,6 +5,35 @@ use katana_chat_ui::kuc::{
 };
 
 #[test]
+fn wheel_on_or_beyond_exclusive_edges_keeps_the_current_short_frame() -> TestResult {
+    let surface = h::attached_surface();
+    let mut runtime = ChatUiRuntime::light(&surface)?;
+    let frame = runtime.render(&surface, SHORT)?;
+    let before = h::scroll(&frame)?.offset_y;
+    for (x, y) in [
+        (SHORT.width as f32, 0.0),
+        (0.0, SHORT.height as f32),
+        (-1.0, 0.0),
+    ] {
+        let effects = runtime.dispatch(
+            &frame,
+            ChatUiRuntimeInput::Scroll {
+                x,
+                y,
+                delta_x: 0,
+                delta_y: if before > 0 { -32 } else { 32 },
+            },
+        )?;
+        assert!(effects.is_empty());
+    }
+    assert_eq!(
+        h::scroll(&runtime.render(&surface, SHORT)?)?.offset_y,
+        before
+    );
+    Ok(())
+}
+
+#[test]
 fn short_input_wheel_scrolls_inside_without_moving_the_outer_frame() -> TestResult {
     let mut source = h::attached_surface();
     source.composer.text = (0..20)

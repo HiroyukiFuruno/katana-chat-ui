@@ -1,17 +1,19 @@
 # Why
 
-公開0.2.2以後のKAL互換修正とACP観測部品を公開版へ届け、KUC 0.6.1を含む最新互換依存を採用する。Issue #22では画像取得処理がtargetを先行作成するとCargo所有タグが欠落する。初期化だけではcleanupとの競合も残るため、producerの全期間を共通lockで保護する。
+公開0.2.2以後のKAL互換修正とACP観測部品を公開版へ届け、KUC0.8.5・ACP5.9を含む最新安定依存へ移行する。SDK専用接続口とMarkdownの解釈変更を含むため、公開版を0.3.0とする。Issue #22では画像取得処理がtargetを先行作成するとCargo所有タグが欠落する。初期化だけではcleanupとの競合も残るため、producerの全期間を共通lockで保護する。
 
 # What Changes
 
 - 新規または空のtargetを、Git境界とsymlinkを検査してから初期化する。所有不明な既存targetを自動修復しない。
 - 通常Cargo実行と画像取得の全期間をshared leaseで保護し、cleanupのexclusive leaseと協調する。
-- 直接・推移依存、7 lock、Actionsを評価し、既存APIと完全品質ゲートを満たす最新互換版を採用する。
-- patch版0.2.3を既存GitHub Actionsから公開し、公開consumerと同公開版app・Storybookを専用background環境で確認する。
+- 直接依存は最新安定版へ移行し、推移依存を制約内で最新化して7 lockとActionsを照合する。完全品質ゲートを維持し、公開API/意味の変更は影響を明示して確定する。旧版専用互換層で据置しない。
+- 0.3.0を既存GitHub Actionsから公開し、公開consumerと同公開版app・Storybookを専用background環境で確認する。
 
 # Impact
 
-対象はIssues #22/#25/#26。既知IME #7/#11は人間の限定承認に従う後続範囲であり、解決済みとは扱わない。公開されていない依存override、品質基準の緩和、共有desktop操作、追加provider CLIやモデルDLは含めない。
+対象はIssues #22/#25/#26/#27。2026-11-28の人間指示により、こちらで公開を制御できない外部ライブラリの修正・PR提出・merge・公開をKCUの公開条件にしない。既知IME #7/#11は本家対応後に取り込む後続IssueとしてOpenを維持し、この2件のCloseを今回の完了条件に含めない。KUCはこの外部ライブラリ劣後方針と区別する。公開されていない依存override、品質基準の緩和、共有desktop操作、追加provider CLIやモデルDLは含めない。
+
+初回Ctrl通知に関する本家修正の互換公開版取込みも、後続#28へ分離する。現行KCU側の限定paste分類・入力回帰と#27の空貼り付け処理の検証は維持し、外部SDK自体の修正公開とは区別する。
 
 # DoD
 

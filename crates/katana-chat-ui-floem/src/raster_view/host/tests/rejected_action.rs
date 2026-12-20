@@ -33,25 +33,30 @@ fn malformed_serialized_action_does_not_escape_to_host_and_a_valid_retry_works()
 
 #[test]
 fn malformed_surface_preserves_last_good_raster_and_valid_surface_recovers() -> Result<(), String> {
-    let surface = RwSignal::new(ready_surface());
-    let mut view = RasterChatView::new(
-        surface,
-        RwSignal::new("draft".to_string()),
-        1.0,
-        callbacks(
-            Rc::new(RefCell::new(Vec::new())),
-            Rc::new(RefCell::new(Vec::new())),
-        ),
-    )
-    .map_err(|error| error.to_string())?;
+    let mut view = super::fixture::view_with_draft("draft")?;
+    let surface = view.surface;
     view.render(viewport()).map_err(|error| error.to_string())?;
     let before = view.frame.clone();
+    let original_hash = view.image_hash.clone();
     let invalid = invalid_surface()?;
     surface.set(invalid);
     assert!(view.render(viewport()).is_err());
+    assert!(view.refresh(Some(viewport())).is_none());
+    let mut submitted = Vec::new();
+    view.paint_frame(Some(viewport()), true, &mut |image| {
+        submitted.push(image.hash.to_vec())
+    });
+    assert!(submitted.is_empty());
+    assert_eq!(view.image_hash, original_hash);
     assert_eq!(view.frame, before);
     surface.set(ready_surface());
-    view.render(viewport()).map_err(|error| error.to_string())?;
+    for focused in [true, false] {
+        view.paint_frame(Some(viewport()), focused, &mut |image| {
+            submitted.push(image.hash.to_vec())
+        });
+    }
+    assert_eq!(submitted, [original_hash.clone(), original_hash]);
+    assert!(view.refresh(Some(viewport())).is_some());
     assert!(view.image.is_some());
     Ok(())
 }

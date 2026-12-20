@@ -6,7 +6,10 @@ use floem::{
     event::{Event, EventPropagation},
 };
 use floem_renderer::{Img, Renderer};
-use katana_chat_ui::{ChatUiAction, kuc::ChatUiRuntimeInput};
+use katana_chat_ui::{
+    ChatUiAction,
+    kuc::{ChatUiRuntimeClipboard, ChatUiRuntimeInput, ChatUiRuntimeViewport},
+};
 
 use super::{
     super::events::{event_input, is_paste},
@@ -27,46 +30,55 @@ where
     }
 
     fn event_before_children(&mut self, cx: &mut EventCx, event: &Event) -> EventPropagation {
-        if matches!(event, Event::FocusLost) {
-            return EventPropagation::Continue;
-        }
-        if let Some(input) = event_input(event, cx.is_active(self.id)) {
-            if matches!(input, ChatUiRuntimeInput::PointerPress { .. }) {
-                self.id.request_active();
-            }
-            if matches!(input, ChatUiRuntimeInput::PointerRelease) {
-                self.id.clear_active();
-            }
-            self.dispatch(input);
+        if self.control.consume_paste(event) || is_paste(event) {
+            self.apply_clipboard(ChatUiRuntimeClipboard::Read);
             return EventPropagation::Stop;
         }
-        if is_paste(event) {
-            self.paste();
-            return EventPropagation::Stop;
+        match event_input(event, cx.is_active(self.id)) {
+            /* WHY: フォーカス喪失は登録済みの通知経由で一度だけ処理する。 */
+            None | Some(ChatUiRuntimeInput::FocusLost) => EventPropagation::Continue,
+            Some(input) => {
+                if matches!(input, ChatUiRuntimeInput::PointerPress { .. }) {
+                    self.id.request_active();
+                }
+                if matches!(input, ChatUiRuntimeInput::PointerRelease) {
+                    self.id.clear_active();
+                }
+                self.dispatch(input);
+                EventPropagation::Stop
+            }
         }
-        EventPropagation::Continue
     }
 
     fn paint(&mut self, cx: &mut PaintCx) {
-        match self.refresh() {
-            Ok(true) => {}
-            Ok(false) => return,
-            Err(error) => {
-                self.report_runtime_error(error);
-                return;
-            }
-        }
-        if cx.is_focused(self.id) {
+        let area = self.id.get_content_rect();
+        self.paint_frame(self.viewport(), cx.is_focused(self.id), &mut |image| {
+            cx.draw_img(image, area)
+        });
+    }
+}
+
+impl<OnAction, OnDraft> RasterChatView<OnAction, OnDraft>
+where
+    OnAction: Fn(ChatUiAction) + 'static,
+    OnDraft: Fn(String) + 'static,
+{
+    pub(super) fn paint_frame(
+        &mut self,
+        viewport: Option<ChatUiRuntimeViewport>,
+        focused: bool,
+        submit: &mut dyn FnMut(Img<'_>),
+    ) {
+        /* WHY: 再描画に失敗した場合、保存中の旧画像と旧キャレットを再送しない。 */
+        let Some(img) = self.refresh(viewport).cloned() else {
+            return;
+        };
+        if focused {
             self.set_ime_cursor();
         }
-        if let Some(image) = &self.image {
-            cx.draw_img(
-                Img {
-                    img: image.clone(),
-                    hash: &self.image_hash,
-                },
-                self.id.get_content_rect(),
-            );
-        }
+        submit(Img {
+            img,
+            hash: &self.image_hash,
+        });
     }
 }

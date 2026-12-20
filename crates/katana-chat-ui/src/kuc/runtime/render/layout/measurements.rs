@@ -10,19 +10,7 @@ pub(in crate::kuc::runtime::render) fn flow_hits(
     viewport: ChatUiRuntimeViewport,
     layout: &TreeLayout,
 ) -> Result<Vec<katana_ui_core::raster_host::UiTreeNodeHit>, ChatUiRuntimeError> {
-    let tree = super::super::build_tree(
-        runtime,
-        surface,
-        viewport,
-        layout,
-        super::super::TreeBuildState {
-            show_dropdown: true,
-            scroll_y: 0,
-            message_heights: &layout.message_heights,
-            history_row_heights: &layout.history_row_heights,
-            hide_thread: surface.history_panel.visible || runtime.open_dropdown.is_some(),
-        },
-    )?;
+    let tree = super::measured_tree(runtime, surface, viewport, layout, 0)?;
     Ok(runtime.renderer.document_node_hit_rects(
         tree.tree().root(),
         UiTreeRenderArea {

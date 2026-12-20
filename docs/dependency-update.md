@@ -1,5 +1,30 @@
 # 依存関係更新の判断記録
 
+## 2026-12-20 KCU 0.3.0 公開候補
+
+公開版 KUC 0.8.5、ACP 5.9 と schema 1.25、egui 0.38.1、GPUI 0.3、Comrak 1.4 に移行した。旧候補で据え置いた SDK 専用の公開型と Markdown 9 件の変更を [移行ガイド](../openspec/changes/v0-2-3-maintenance-release/migration-0.3.md) に記載した。以下の 0.2.3 に関する記述は当時の判断を残したもの。
+
+直接依存と推移依存の差分、13 件のマニフェストと 7 件の lockfile の SHA-256 は [Issue 25 の依存更新記録](../issues/25/dependency-update-evidence.json) に記載する。公開の判定には別途、正式な全量検査と GitHub Actions の結果を使う。
+
+## 2026-11-27 update-safe 再実行（lockのみ、品質検査前）
+
+事前commit `285c95c44137b3359901a5d7833ce52aaf665b18`、stash 0、通常source/manifestは変更なしで、既存Justfileの `update-safe` を7構成へ実行した。環境の `/usr/bin/python3`（3.9.6）ではjust wrapperが `tomllib` import errorでexit1となったため、同じJustfileを `python3.14 /Users/hiroyuki_furuno/.local/bin/just update-safe` で再実行した。7個の `cargo update` は全てexit0。build/test/coverage/native/CIは起動していない。
+
+更新は7 lockのみで、anyhow 1.0.104→1.0.105、ignore 0.4.34→0.4.35、sha2 0.11.1→0.11.2、toml 1.2.1→1.2.3、clap 4.6.9→4.6.10、その他の推移依存（zcheapstr 1.3.0→1.4.0等）を含む。Comrak 0.59.0、ACP 3.6.0、KUC 0.6.1、Floem/GPUI系列は据置。GPUIのLinux依存 `libc = "=0.2.189"` はroot/manual-gpui lockで維持し、未公開path/git依存は追加していない。
+
+更新後の7 `cargo metadata --locked --no-deps --format-version 1` は全てexit0。追加38版をregistry APIで照合し、全checksum一致・yanked0を確認した。MSRV metadataは35版が1.95以下で、pathfinder_simd 0.5.7・walkdir 2.5.1・zerocopy-derive 0.8.66の3版は未宣言のため不明と区別する。`--no-deps`のmetadata成功を推移MSRVや全互換性の証明にしない。詳細と前後7 lock SHA、全argv/exitを `tmp/verification/resume-20261127/dependency-adoption/` に保存した。これはlock更新の実結果であり、正式品質合格・公開採用を意味しない。rootの修正後fullcheck、coverage、native、review、公開受入が必要である。
+
+### 最新majorとActionsの採否
+
+ACP 5.6.1の公開manifestはschema `=1.22.0`、現行3.6.0は `=1.13.0` を要求する。KCUの公開encoder/eventに露出するschema型と既存ACP3.6 consumerの契約が変わるため、patch 0.2.3での暗黙移行は行わず3.6.0を維持する。前回5.4.0への評価を最新版の実検証成功と読み替えない。
+
+Comrak 1.2.0の安全性修正 [GHSA-7f8r-4rh5-vr5h](https://github.com/kivikakk/comrak/security/advisories/GHSA-7f8r-4rh5-vr5h) は、公開advisory上 `>=1.0.0-rc.1, <=1.1.0` が影響範囲であり、現在の0.59.0は範囲外である。KCUはtable/autolinkを有効にしているため条件そのものを無関係とはしない。前回の1.1.0実移行評価では公開モデルの16入力中9入力に意味差があり、1.2.0の変更履歴にもその互換性回復は記載されていない。1.2.0との実比較・移行は未実施であり、このpatchでは公開source/copy契約を変更しない既存の互換版0.59.0を維持する。新しい意味へ期待値を書き換えて合格させない。
+
+Actionsは公式公開情報で現majorとの整合を確認し、checkout/upload-artifact/rust-cacheのmajor追従とinstall-actionの既存tool別rolling参照を維持した。install-actionの公式latestはv2.90.11で前回v2.90.6以後の更新があるが、同じ追従参照に含まれる。setup-buildxの固定SHAは公式v4.4.1と一致した。参照の調査成功をCI実行の合格とは扱わない。
+
+一次情報と採否の詳細: `tmp/verification/resume-20261127/upstream-inventory/{DEPENDENCIES.md,dependencies.json}`。この節は再開時の実施状況を示し、以下の過去記録はその時点の評価として保持する。
+
+
 ## 2026-11-20 Comrak 1.1の実移行評価（互換版0.59.0を維持）
 
 公式最新版Comrak 1.1.0（非yanked、MSRV1.89）を実際にコンパイルし、KCU公開`MarkdownSubset`と`plain_text`を旧0.59.0で採取した16入力と比較した。新しいpayloadを受ける4箇所のAPI修正でコンパイルは可能だが、9入力で利用者が観測する意味が変わった。CRLF/bare CRのfenced code、inline code、HTML本文がLFへ正規化され、task marker、escaped table pipe、entityを含むautolink、不一致strikethroughの解釈も変わる。Comrak私有ASTの型やDebug表現の違いを失敗理由にしたものではない。

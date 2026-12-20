@@ -48,7 +48,7 @@ fn focus_loss_blocks_text_until_native_unmark(
     cx: &mut gpui::Context<GpuiKucView>,
 ) -> Result<(), String> {
     let paint_bounds = start_preedit(view, window, cx)?;
-    window.blur();
+    window.blur(cx);
     view.synchronize_focus(window, cx);
     assert!(!view.was_focused);
     view.dispatch_input(
@@ -168,7 +168,7 @@ fn focus_composer(
         window,
         cx,
     );
-    window.focus(&view.focus_handle);
+    window.focus(&view.focus_handle, cx);
     view.synchronize_focus(window, cx);
     assert!(view.was_focused);
     Ok(())
@@ -182,5 +182,6 @@ fn held_enter() -> gpui::KeyDownEvent {
             modifiers: gpui::Modifiers::command(),
         },
         is_held: true,
+        prefer_character_input: false,
     }
 }

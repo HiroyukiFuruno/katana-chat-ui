@@ -156,12 +156,12 @@
         {
           "CodeBlock": {
             "language": "rust",
-            "code": "let x = 1;\r\n"
+            "code": "let x = 1;\n"
           }
         }
       ]
     },
-    "plain_text": "let x = 1;\r\n\n"
+    "plain_text": "let x = 1;\n\n"
   },
   {
     "name": "cr-code",
@@ -171,12 +171,12 @@
         {
           "CodeBlock": {
             "language": "rust",
-            "code": "let x = 1;\r"
+            "code": "let x = 1;\n"
           }
         }
       ]
     },
-    "plain_text": "let x = 1;\r\n"
+    "plain_text": "let x = 1;\n\n"
   },
   {
     "name": "crlf-inline",
@@ -190,7 +190,7 @@
                 "Text": "before "
               },
               {
-                "InlineCode": "a\r b"
+                "InlineCode": "a b"
               },
               {
                 "Text": " after"
@@ -200,7 +200,7 @@
         }
       ]
     },
-    "plain_text": "before a\r b after\n"
+    "plain_text": "before a b after\n"
   },
   {
     "name": "crlf-html",
@@ -211,14 +211,14 @@
           "Paragraph": {
             "segments": [
               {
-                "Text": "<div>\r\nraw\r\n</div>\r\n"
+                "Text": "<div>\nraw\n</div>\n"
               }
             ]
           }
         }
       ]
     },
-    "plain_text": "<div>\r\nraw\r\n</div>\r\n\n"
+    "plain_text": "<div>\nraw\n</div>\n\n"
   },
   {
     "name": "linebreaks",
@@ -260,9 +260,12 @@
             "kind": "Unordered",
             "items": [
               {
-                "checked": true,
+                "checked": null,
                 "content": {
                   "segments": [
+                    {
+                      "Text": "[x]"
+                    },
                     {
                       "Emphasis": "a"
                     }
@@ -284,7 +287,7 @@
         }
       ]
     },
-    "plain_text": "a\nnormal\n\n"
+    "plain_text": "[x]a\nnormal\n\n"
   },
   {
     "name": "table-pipe-boundary",
@@ -314,12 +317,16 @@
                 {
                   "segments": [
                     {
-                      "Text": "c\\| d"
+                      "Text": "c\\"
                     }
                   ]
                 },
                 {
-                  "segments": []
+                  "segments": [
+                    {
+                      "Text": "d"
+                    }
+                  ]
                 }
               ]
             ]
@@ -327,7 +334,7 @@
         }
       ]
     },
-    "plain_text": "A | B\nc\\| d | \n"
+    "plain_text": "A | B\nc\\ | d\n"
   },
   {
     "name": "email-entity",
@@ -338,10 +345,7 @@
           "Paragraph": {
             "segments": [
               {
-                "Link": {
-                  "text": "foo@bar.com",
-                  "destination": "mailto:foo@bar.com"
-                }
+                "Text": "foo@bar.com"
               }
             ]
           }
@@ -377,14 +381,17 @@
           "Paragraph": {
             "segments": [
               {
-                "Text": "~~a~ *b*"
+                "Text": "~~a~ "
+              },
+              {
+                "Emphasis": "b"
               }
             ]
           }
         }
       ]
     },
-    "plain_text": "~~a~ *b*\n"
+    "plain_text": "~~a~ b\n"
   },
   {
     "name": "source-copy",
@@ -406,12 +413,12 @@
         {
           "CodeBlock": {
             "language": "rust",
-            "code": "// 日本語\r\n"
+            "code": "// 日本語\n"
           }
         }
       ]
     },
-    "plain_text": "見出し\n// 日本語\r\n\n"
+    "plain_text": "見出し\n// 日本語\n\n"
   },
   {
     "name": "disabled-extensions",

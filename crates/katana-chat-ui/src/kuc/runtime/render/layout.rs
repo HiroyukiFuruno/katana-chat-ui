@@ -106,7 +106,29 @@ fn clamp_thread_scroll(
     Ok(())
 }
 
-pub(super) fn build_tree(
+pub(super) fn measured_tree(
+    runtime: &ChatUiRuntime,
+    surface: &ChatUiSurface,
+    viewport: ChatUiRuntimeViewport,
+    layout: &TreeLayout,
+    scroll_y: u32,
+) -> Result<crate::ChatUiTree, ChatUiRuntimeError> {
+    build_tree(
+        runtime,
+        surface,
+        viewport,
+        layout,
+        TreeBuildState {
+            show_dropdown: true,
+            scroll_y,
+            message_heights: &layout.message_heights,
+            history_row_heights: &layout.history_row_heights,
+            hide_thread: surface.history_panel.visible || runtime.open_dropdown.is_some(),
+        },
+    )
+}
+
+fn build_tree(
     runtime: &ChatUiRuntime,
     surface: &ChatUiSurface,
     viewport: ChatUiRuntimeViewport,

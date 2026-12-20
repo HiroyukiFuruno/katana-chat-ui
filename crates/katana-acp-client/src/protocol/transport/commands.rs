@@ -6,8 +6,9 @@ use super::{
     types::{AcpTransportCommand, AcpTransportEvent},
 };
 use crate::protocol::{AcpContentEncoder, AcpPromptCapabilities};
-use agent_client_protocol::schema::v1::{CancelNotification, PromptRequest, PromptResponse};
-use agent_client_protocol::{Agent, ConnectionTo, SentRequest};
+use agent_client_protocol::Agent;
+use agent_client_protocol::v1::schema::{CancelNotification, PromptRequest, PromptResponse};
+use agent_client_protocol::v1::{ConnectionTo, SentRequest};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
