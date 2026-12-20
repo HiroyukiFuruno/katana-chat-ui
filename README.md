@@ -9,6 +9,10 @@
   <img src="https://img.shields.io/badge/status-v0.2.2%20released-brightgreen" alt="Status: v0.2.2 released">
 </p>
 
+<p align="center">
+  <a href="https://katana-series.katana-projects.org/series/chat-ui/">Official website</a>
+</p>
+
 ---
 
 ## Status
