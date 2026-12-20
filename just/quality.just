@@ -62,7 +62,7 @@ build-cache-guard-check:
 repository-maintenance-check:
     {{RTK_CMD}}python3 -B -m unittest scripts.release.test_registry_status
     {{RTK_CMD}}python3 -B -m unittest scripts.hooks.test_docs_scope
-    {{RTK_CMD}}env PYTHONPATH=scripts/coverage:scripts/coverage/matrix python3 -B -m unittest test_ci_predecessors test_common_consume.OuterRunTests test_empty_raw test_empty_raw_mapped test_matrix test_measurement_v2 test_capture
+    {{RTK_CMD}}env PYTHONPATH=scripts/coverage:scripts/coverage/matrix python3 -B -m unittest test_ci_predecessors test_common_consume.OuterRunTests test_common_consume.ResultConsumerTests test_empty_raw test_empty_raw_mapped test_matrix test_measurement_v2 test_capture
     {{RTK_CMD}}python3 -B scripts/test_cargo_lifetime.py
     {{RTK_CMD}}python3 -B scripts/test_dev_cargo.py
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/verification -t . -p 'test_*.py'

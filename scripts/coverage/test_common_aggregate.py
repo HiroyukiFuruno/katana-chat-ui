@@ -26,7 +26,7 @@ def flat(records):
 
 class AggregateChainTests(unittest.TestCase):
     def setUp(self):
-        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name)
+        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup);self.root=Path(temporary.name).resolve()
         self.e=EngineFixture(self.root,ci=True);e=self.e;f=e.f
         # Catalogs are fixture data only. Git/object store is never transported.
         mac=[artifact(p) for p in sorted(f.origin.rglob('*')) if p.is_file() and not p.is_relative_to(f.origin/'native')]

@@ -111,7 +111,11 @@ def verify_result(restored,context,source,code_root,output):
     code=CodeAuthority(code_root,hashes,modes)
     from cohort_origin import create_origin
     require(head(code_root)==os.environ['GITHUB_WORKFLOW_SHA'],'consumer executing T differs from its actual workflow')
-    create_origin(code_root,Path(summary['workspace']),summary['source_snapshot'],{'workflow_sha':head(code_root)},io=io)
+    # 復元先は Git 管理外。記録のパスだけを解決し、Git の検査には実際の checkout を渡す。
+    record=dict(summary['source_snapshot'])
+    record['path']=str(io.physical(Path(record['path'])))
+    require(source_modes(Path(summary['workspace']),hashes,io=io)==modes,'restored source modes differ')
+    create_origin(code_root,source,record,{'workflow_sha':head(code_root)},io=IdentityIO())
     scope=workspace_sources(plan,hashes,anchor['workspace_manifests'],io=io);required_scope(plan,hashes,scope)
     complete_mac(anchor,io=io);validate(plan,plan['anchor']['sha256'],io=io)
     result=checked_json(summary['result'],io=io);official=strict_gate(checked_json(result['official_json'],io=io))

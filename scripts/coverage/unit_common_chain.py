@@ -122,6 +122,8 @@ class EngineFixture:
             return subprocess.CompletedProcess(argv,0,text,'')
         if argv[0]=='/usr/bin/git':return self.git.run(argv,**kwargs)
         if argv[0]=='git':
+            if argv[1]=='ls-files' and Path(kwargs['cwd'])!=self.f.workspace:
+                raise AssertionError('git ls-files requires the source checkout')
             if argv[1:]==['rev-parse','HEAD']:out=self.git.head+'\n'
             elif argv[1:]==['ls-files','--deleted','-z']:
                 missing=[name for name in sorted(self.f.snapshot) if not (self.f.workspace/name).exists()]
