@@ -12,5 +12,6 @@
     "kind": "conversation"
   },
   "output_name": "narrow-chat.png",
-  "baseline_sha256": "a8a3b03586ea76d89a60e1a630eeda0ed1097cad77ecab1905f4904b45d7529e"
+  "baseline_sha256_macos26_arm64": "ecddf0e2773a120990c4d81907d1d0961ba08ecdbc8c0e4e2ff8f014ba3b9df9",
+  "baseline_sha256": "4626c6c45c04df37c600ef26bd81066972124fcb42c0d910a0512f785583df2a"
 }

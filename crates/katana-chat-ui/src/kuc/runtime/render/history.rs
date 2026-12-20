@@ -87,3 +87,41 @@ pub(super) fn history_viewport_height(node: &UiNode) -> Option<u32> {
     }
     node.children().iter().find_map(history_viewport_height)
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::{ChatUiRuntimeError, measure_history_rows, update_history_row_bounds};
+
+    #[test]
+    fn unrelated_controls_cannot_supply_missing_history_geometry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let surface =
+            crate::ChatUiSurface::from_render_model(&crate::ChatSession::new().render_model());
+        let mut runtime = super::ChatUiRuntime::light(&surface)?;
+        let frame = runtime.render(
+            &surface,
+            crate::kuc::ChatUiRuntimeViewport::new(640, 900, 1.0),
+        )?;
+        assert!(!frame.action_hits.is_empty());
+        assert!(matches!(
+            measure_history_rows(frame.action_hits, frame.node_hits, 1),
+            Err(ChatUiRuntimeError::MissingHistoryGeometry)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn out_of_range_history_rows_are_ignored_and_unmeasured_rows_are_rejected() {
+        let mut bounds = vec![Some((10, 20))];
+        update_history_row_bounds(&mut bounds, 4, 0, 100);
+        assert_eq!(bounds, [Some((10, 20))]);
+        assert!(matches!(
+            measure_history_rows(vec![], vec![], 1),
+            Err(ChatUiRuntimeError::MissingHistoryGeometry)
+        ));
+        assert_eq!(
+            measure_history_rows(vec![], vec![], 0).ok(),
+            Some((0, vec![]))
+        );
+    }
+}

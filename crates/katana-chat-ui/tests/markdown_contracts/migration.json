@@ -1,0 +1,459 @@
+[
+  {
+    "name": "styled",
+    "source": "_em_ **strong** ~~gone~~ `x`",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Emphasis": "em"
+              },
+              {
+                "Text": " "
+              },
+              {
+                "Strong": "strong"
+              },
+              {
+                "Text": " "
+              },
+              {
+                "Strikethrough": "gone"
+              },
+              {
+                "Text": " "
+              },
+              {
+                "InlineCode": "x"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "em strong gone x\n"
+  },
+  {
+    "name": "table",
+    "source": "| A | B |\n|---|---|\n| c | d |",
+    "parsed": {
+      "blocks": [
+        {
+          "Table": {
+            "headers": [
+              {
+                "segments": [
+                  {
+                    "Text": "A"
+                  }
+                ]
+              },
+              {
+                "segments": [
+                  {
+                    "Text": "B"
+                  }
+                ]
+              }
+            ],
+            "rows": [
+              [
+                {
+                  "segments": [
+                    {
+                      "Text": "c"
+                    }
+                  ]
+                },
+                {
+                  "segments": [
+                    {
+                      "Text": "d"
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "A | B\nc | d\n"
+  },
+  {
+    "name": "tasks",
+    "source": "- [x] done\n- [ ] pending",
+    "parsed": {
+      "blocks": [
+        {
+          "List": {
+            "kind": "Unordered",
+            "items": [
+              {
+                "checked": true,
+                "content": {
+                  "segments": [
+                    {
+                      "Text": "done"
+                    }
+                  ]
+                }
+              },
+              {
+                "checked": false,
+                "content": {
+                  "segments": [
+                    {
+                      "Text": "pending"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "done\npending\n\n"
+  },
+  {
+    "name": "autolink",
+    "source": "www.example.com foo@example.com",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Link": {
+                  "text": "www.example.com",
+                  "destination": "http://www.example.com"
+                }
+              },
+              {
+                "Text": " "
+              },
+              {
+                "Link": {
+                  "text": "foo@example.com",
+                  "destination": "mailto:foo@example.com"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "www.example.com foo@example.com\n"
+  },
+  {
+    "name": "crlf-code",
+    "source": "```rust\r\nlet x = 1;\r\n```\r\n",
+    "parsed": {
+      "blocks": [
+        {
+          "CodeBlock": {
+            "language": "rust",
+            "code": "let x = 1;\n"
+          }
+        }
+      ]
+    },
+    "plain_text": "let x = 1;\n\n"
+  },
+  {
+    "name": "cr-code",
+    "source": "```rust\rlet x = 1;\r```\r",
+    "parsed": {
+      "blocks": [
+        {
+          "CodeBlock": {
+            "language": "rust",
+            "code": "let x = 1;\n"
+          }
+        }
+      ]
+    },
+    "plain_text": "let x = 1;\n\n"
+  },
+  {
+    "name": "crlf-inline",
+    "source": "before `a\r\nb` after",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "before "
+              },
+              {
+                "InlineCode": "a b"
+              },
+              {
+                "Text": " after"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "before a b after\n"
+  },
+  {
+    "name": "crlf-html",
+    "source": "<div>\r\nraw\r\n</div>\r\n",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "<div>\nraw\n</div>\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "<div>\nraw\n</div>\n\n"
+  },
+  {
+    "name": "linebreaks",
+    "source": "日本語\r\nnext\rthird",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "日本語"
+              },
+              {
+                "Text": "\n"
+              },
+              {
+                "Text": "next"
+              },
+              {
+                "Text": "\n"
+              },
+              {
+                "Text": "third"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "日本語\nnext\nthird\n"
+  },
+  {
+    "name": "task-marker-boundary",
+    "source": "- [x]*a*\n- [x] normal",
+    "parsed": {
+      "blocks": [
+        {
+          "List": {
+            "kind": "Unordered",
+            "items": [
+              {
+                "checked": null,
+                "content": {
+                  "segments": [
+                    {
+                      "Text": "[x]"
+                    },
+                    {
+                      "Emphasis": "a"
+                    }
+                  ]
+                }
+              },
+              {
+                "checked": true,
+                "content": {
+                  "segments": [
+                    {
+                      "Text": "normal"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "[x]a\nnormal\n\n"
+  },
+  {
+    "name": "table-pipe-boundary",
+    "source": "| A | B |\n|---|---|\n| c\\\\| d |",
+    "parsed": {
+      "blocks": [
+        {
+          "Table": {
+            "headers": [
+              {
+                "segments": [
+                  {
+                    "Text": "A"
+                  }
+                ]
+              },
+              {
+                "segments": [
+                  {
+                    "Text": "B"
+                  }
+                ]
+              }
+            ],
+            "rows": [
+              [
+                {
+                  "segments": [
+                    {
+                      "Text": "c\\"
+                    }
+                  ]
+                },
+                {
+                  "segments": [
+                    {
+                      "Text": "d"
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "A | B\nc\\ | d\n"
+  },
+  {
+    "name": "email-entity",
+    "source": "foo&#x40;bar.com",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "foo@bar.com"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "foo@bar.com\n"
+  },
+  {
+    "name": "autolink-punctuation",
+    "source": "_www.example.com_",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Emphasis": "www.example.com"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "www.example.com\n"
+  },
+  {
+    "name": "strike-mismatch",
+    "source": "~~a~ *b*",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "~~a~ "
+              },
+              {
+                "Emphasis": "b"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "~~a~ b\n"
+  },
+  {
+    "name": "source-copy",
+    "source": "# 見出し\r\n\r\n```rust\r\n// 日本語\r\n```\r\n",
+    "parsed": {
+      "blocks": [
+        {
+          "Heading": {
+            "level": 1,
+            "text": {
+              "segments": [
+                {
+                  "Text": "見出し"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "CodeBlock": {
+            "language": "rust",
+            "code": "// 日本語\n"
+          }
+        }
+      ]
+    },
+    "plain_text": "見出し\n// 日本語\n\n"
+  },
+  {
+    "name": "disabled-extensions",
+    "source": "$$x$$\n\n[[Home]]\n\ntext ^block-id\n\n[^1]: note",
+    "parsed": {
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "$$x$$"
+              }
+            ]
+          }
+        },
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "[[Home]]"
+              }
+            ]
+          }
+        },
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "text ^block-id"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "plain_text": "$$x$$\n[[Home]]\ntext ^block-id\n"
+  }
+]

@@ -1,4 +1,4 @@
-use agent_client_protocol::schema::v1::{ContentBlock, SessionUpdate};
+use agent_client_protocol::v1::schema::{ContentBlock, SessionUpdate};
 use katana_acp_client::{
     AcpContentBlock,
     protocol::{AcpPermissionDecision, AcpStdioTransport, AcpTransportEvent},

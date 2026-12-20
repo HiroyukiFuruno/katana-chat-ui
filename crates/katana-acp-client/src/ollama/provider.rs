@@ -8,6 +8,13 @@ const DEFAULT_ENDPOINT: &str = "http://localhost:11434";
 const DEFAULT_MODEL: &str = "llama3";
 const REQUEST_TIMEOUT_SECS: u64 = 120;
 
+fn transport_error(error: reqwest::Error) -> AcpError {
+    AcpError::Transport(error.to_string())
+}
+
+#[cfg(test)]
+mod tests;
+
 pub struct OllamaProvider {
     client: reqwest::Client,
     pub(crate) endpoint: String,
@@ -24,7 +31,7 @@ impl OllamaProvider {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
             .build()
-            .map_err(|error| AcpError::Transport(error.to_string()))?;
+            .map_err(transport_error)?;
 
         Ok(Self {
             client,
@@ -62,11 +69,7 @@ impl OllamaProvider {
         let ollama_req = Self::chat_request(&self.model, request, true, thinking);
         let mut response = self.send_chat_request(&ollama_req).await?;
         let mut pending = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|error| AcpError::Transport(error.to_string()))?
-        {
+        while let Some(chunk) = response.chunk().await.map_err(transport_error)? {
             OllamaStreamDecoder::append_event(&mut pending, chunk.as_ref(), &mut on_event)?;
         }
         OllamaStreamDecoder::finish_event(&pending, &mut on_event)
@@ -81,7 +84,7 @@ impl OllamaProvider {
             .json(request)
             .send()
             .await
-            .map_err(|error| AcpError::Transport(error.to_string()))?
+            .map_err(transport_error)?
             .error_for_status()
             .map_err(|error| AcpError::Protocol(error.to_string()))
     }
@@ -146,7 +149,7 @@ impl AiProvider for OllamaProvider {
             .get(format!("{}/api/tags", self.endpoint))
             .send()
             .await
-            .map_err(|error| AcpError::Transport(error.to_string()))?
+            .map_err(transport_error)?
             .error_for_status()
             .map_err(|error| AcpError::Protocol(error.to_string()))?;
         let tags: OllamaTagsResponse = response

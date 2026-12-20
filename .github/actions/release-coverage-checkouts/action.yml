@@ -1,0 +1,21 @@
+name: Release coverage checkouts
+description: Keep the verifier and admitted release source in separate checkouts
+inputs:
+  source-ref:
+    description: Admitted release commit
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.workflow_sha }}
+        path: tmp/.coverage-code
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.source-ref }}
+        path: tmp/.coverage-source
+        fetch-depth: 0
+        persist-credentials: false

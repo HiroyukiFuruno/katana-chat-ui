@@ -7,8 +7,8 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui::AppContext;
 use gpui::{
-    App, Application, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, px, size,
+    App, Bounds, Context, Entity, IntoElement, ParentElement, Render, Styled, TitlebarOptions,
+    Window, WindowBounds, WindowOptions, div, px, size,
 };
 use katana_chat_ui::{
     ChatUiSurface,
@@ -110,10 +110,12 @@ impl Render for ManualGpuiHost {
 
 fn main() {
     let fixture = fixture_or_exit();
-    Application::new().run(|cx: &mut App| match fixture {
-        Some(surface) => launch_fixture(surface, cx),
-        None => launch_live(cx),
-    });
+    gpui_platform::application()
+        .with_quit_mode(gpui::QuitMode::LastWindowClosed)
+        .run(|cx: &mut App| match fixture {
+            Some(surface) => launch_fixture(surface, cx),
+            None => launch_live(cx),
+        });
 }
 
 fn fixture_or_exit() -> Option<fixture::Fixture> {
@@ -127,7 +129,6 @@ fn launch_fixture(fixture: fixture::Fixture, cx: &mut App) {
     if let Err(error) = fixture::open(fixture, cx) {
         fatal_fixture(&error);
     }
-    cx.activate(true);
 }
 
 fn launch_live(cx: &mut App) {
@@ -151,11 +152,15 @@ fn launch_live(cx: &mut App) {
         }),
         ..Default::default()
     };
-    if let Err(error) = cx.open_window(options, move |_, cx| cx.new(|cx| prepared.mount(cx))) {
-        eprintln!("manual-host-gpui failed to start: {error}");
-        return;
-    }
-    cx.activate(true);
+    let opening = cx.open_window(options, move |_, cx| cx.new(|cx| prepared.mount(cx)));
+    cx.spawn(async move |cx| match opening.await {
+        Ok(_) => cx.update(|cx| cx.activate(true)),
+        Err(error) => {
+            eprintln!("manual-host-gpui failed to start: {error}");
+            cx.update(|cx| cx.quit());
+        }
+    })
+    .detach();
 }
 
 fn fatal_fixture_startup(error: &str) -> ! {

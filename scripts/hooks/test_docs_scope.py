@@ -79,7 +79,7 @@ class DocumentationScopeTests(unittest.TestCase):
         import shutil
         hook_dir = self.repo / "scripts" / "hooks"
         hook_dir.mkdir(parents=True)
-        for name in ("docs_scope.py", "docs_pre_commit.py", "dispatch.py", "issue_gate.py"):
+        for name in ("docs_scope.py", "docs_pre_commit.py", "dispatch.py", "push_snapshot.py", "issue_gate.py"):
             shutil.copy(SCRIPT.with_name(name), hook_dir / name)
         # The fixture's base tracks the exact hook scripts and coverage baseline.
         self.write(".gitignore", "__pycache__/\n")
@@ -93,7 +93,7 @@ class DocumentationScopeTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(remote))
         self.git("push", "origin", "master")
         self.git("update-ref", "refs/remotes/origin/master", base)
-        self.git("checkout", "-b", "docs/readme")
+        self.git("switch", "-c", "docs/readme")
         self.write("README.md", "# README\n[Site](https://example.org/)\n")
         self.git("add", "README.md")
         result = subprocess.run([sys.executable, str(hook_dir / "docs_pre_commit.py")], cwd=self.repo, env=ENV, capture_output=True, text=True)

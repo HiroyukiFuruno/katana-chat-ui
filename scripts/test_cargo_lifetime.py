@@ -102,7 +102,9 @@ class CargoLifetimeTests(unittest.TestCase):
 
             run("git", "init", "-q")
             (root / ".gitignore").write_text("target/\n")
-            for name in ("dev-cargo.py", "maintenance/cargo-guard", "maintenance/cargo-guard.py"):
+            modules = sorted(p.relative_to(SCRIPTS) for p in (SCRIPTS / "maintenance").glob("cargo_guard_*.py"))
+            for name in ("dev-cargo.py", "dev_cargo_cache.py", "maintenance/cargo-guard",
+                         "maintenance/cargo-guard.py", *modules):
                 dest = root / "scripts" / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(SCRIPTS / name, dest)

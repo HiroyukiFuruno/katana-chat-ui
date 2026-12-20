@@ -6,25 +6,25 @@ use super::{
 use katana_ui_core::raster_host::UiTreeRenderArea;
 use katana_ui_core::render_model::UiNode;
 
+mod composer;
+mod header;
+mod measurements;
+pub(super) use measurements::flow_hits;
+
 pub(super) fn tree_layout(
     runtime: &mut ChatUiRuntime,
     surface: &ChatUiSurface,
     viewport: ChatUiRuntimeViewport,
 ) -> Result<TreeLayout, ChatUiRuntimeError> {
-    let (history_content_height, history_row_heights) =
-        history::history_layout(runtime, surface, viewport.width)?;
-    let mut layout = TreeLayout {
-        history_content_height,
-        history_row_heights,
-        permission_content_height: permission_content_height(runtime, surface, viewport.width),
-        message_heights: Vec::new(),
-    };
+    super::selection::synchronize(runtime, surface);
+    let mut layout = measurements::initial_layout(runtime, surface, viewport)?;
     let measurement_tree = build_tree(
         runtime,
         surface,
         viewport,
         &layout,
         TreeBuildState {
+            show_dropdown: false,
             scroll_y: 0,
             message_heights: &[],
             history_row_heights: &[],
@@ -32,6 +32,7 @@ pub(super) fn tree_layout(
         },
     )?;
     finalize_tree_layout(runtime, surface, viewport, &mut layout, &measurement_tree)?;
+    super::flow::prepare(runtime, surface, viewport, &mut layout)?;
     Ok(layout)
 }
 
@@ -53,6 +54,12 @@ fn finalize_tree_layout(
         &surface.history_panel.sessions,
         layout.history_content_height,
         history_height,
+    );
+    runtime.dropdown_scroll_y = runtime.dropdown_scroll_y.min(
+        layout
+            .selection
+            .content_height
+            .saturating_sub(u32::from(layout.geometry.thread_height)),
     );
     layout.message_heights = measure_messages(runtime, surface, viewport, measurement_tree)?;
     clamp_thread_scroll(
@@ -99,7 +106,29 @@ fn clamp_thread_scroll(
     Ok(())
 }
 
-pub(super) fn build_tree(
+pub(super) fn measured_tree(
+    runtime: &ChatUiRuntime,
+    surface: &ChatUiSurface,
+    viewport: ChatUiRuntimeViewport,
+    layout: &TreeLayout,
+    scroll_y: u32,
+) -> Result<crate::ChatUiTree, ChatUiRuntimeError> {
+    build_tree(
+        runtime,
+        surface,
+        viewport,
+        layout,
+        TreeBuildState {
+            show_dropdown: true,
+            scroll_y,
+            message_heights: &layout.message_heights,
+            history_row_heights: &layout.history_row_heights,
+            hide_thread: surface.history_panel.visible || runtime.open_dropdown.is_some(),
+        },
+    )
+}
+
+fn build_tree(
     runtime: &ChatUiRuntime,
     surface: &ChatUiSurface,
     viewport: ChatUiRuntimeViewport,
@@ -110,6 +139,18 @@ pub(super) fn build_tree(
         surface,
         runtime.open_dropdown.as_deref(),
         ChatUiTreeViewport {
+            flow: layout
+                .flow
+                .as_ref()
+                .map(|flow| crate::kuc::tree::FlowViewport {
+                    height: viewport.height,
+                    content_height: flow.content_height,
+                    scroll_y: flow.scroll_y,
+                }),
+            show_dropdown: state.show_dropdown,
+            dropdown_scroll_y: runtime.dropdown_scroll_y,
+            dropdown_content_height: layout.selection.content_height,
+            dropdown_row_heights: &layout.selection.row_heights,
             scroll_y: state.scroll_y,
             hide_thread: state.hide_thread,
             history_scroll_y: runtime.history_scroll_y,
@@ -118,8 +159,7 @@ pub(super) fn build_tree(
             permission_scroll_y: runtime.permission_scroll_y,
             permission_content_height: layout.permission_content_height,
             message_heights: state.message_heights,
-            width: viewport.width,
-            height: viewport.height,
+            geometry: layout.geometry,
         },
     )
     .map_err(Into::into)
@@ -153,34 +193,4 @@ fn document_area(viewport: ChatUiRuntimeViewport) -> UiTreeRenderArea {
         height: usize::MAX,
         scroll_y: 0.0,
     }
-}
-
-fn permission_content_height(runtime: &ChatUiRuntime, surface: &ChatUiSurface, width: u32) -> u32 {
-    let Some(request) = &surface.vendor_bar.permission_request else {
-        return 0;
-    };
-    let details_width = surface_width(width)
-        .saturating_sub(super::super::super::permission::PANEL_HORIZONTAL_INSET)
-        .max(1);
-    let context = super::super::super::permission::context_node(request, details_width);
-    let measured = runtime.renderer.document_node_hit_rects(
-        &context,
-        UiTreeRenderArea {
-            x: 0,
-            y: 0,
-            width: usize::from(details_width),
-            height: usize::MAX,
-            scroll_y: 0.0,
-        },
-    );
-    measured
-        .iter()
-        .filter(|hit| super::super::super::permission::is_context_leaf_id(hit.node_id.as_str()))
-        .map(|hit| {
-            u32::try_from(hit.rect.y)
-                .unwrap_or(u32::MAX)
-                .saturating_add(u32::try_from(hit.rect.height).unwrap_or(u32::MAX))
-        })
-        .max()
-        .unwrap_or(0)
 }

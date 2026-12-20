@@ -3,7 +3,8 @@ const EMPTY: &str = include_str!("../../../../scripts/screenshot/examples/empty-
 const THINKING: &str = include_str!("../../../../scripts/screenshot/examples/thinking-chat.json");
 const NARROW: &str = include_str!("../../../../scripts/screenshot/examples/narrow-chat.json");
 const TALL: &str = include_str!("../../../../scripts/screenshot/examples/tall-chat.json");
-const JUSTFILE: &str = include_str!("../../../../justfile");
+const JUSTFILE: &str = include_str!("../../../../Justfile");
+const HOSTS: &str = include_str!("../../../../just/hosts.just");
 
 #[test]
 fn screenshot_requests_keep_exact_visual_baselines() -> Result<(), String> {
@@ -41,6 +42,12 @@ fn screenshot_matrix_covers_required_visual_states() -> Result<(), String> {
 
 #[test]
 fn visible_native_capture_remains_opt_in() -> Result<(), String> {
+    if !JUSTFILE
+        .lines()
+        .any(|line| line.trim() == r#"import "just/hosts.just""#)
+    {
+        return Err("host recipes must be imported by the root Justfile".into());
+    }
     let headless = recipe_body("harness-native-screenshot-check")?;
     let visible = recipe_body("harness-visible-native-screenshot-check")?;
     if !headless.contains("harness-screenshot-matrix-check") || headless.contains("--native-host") {
@@ -70,8 +77,8 @@ fn request_name(request: &serde_json::Value) -> Result<String, String> {
 fn recipe_body(name: &str) -> Result<String, String> {
     let mut lines = Vec::new();
     let mut active = false;
-    for line in JUSTFILE.lines() {
-        if line.starts_with(name) && line.contains(':') {
+    for line in HOSTS.lines() {
+        if line.split([' ', ':']).next() == Some(name) && line.contains(':') {
             active = true;
         } else if active && is_recipe_header(line) {
             break;

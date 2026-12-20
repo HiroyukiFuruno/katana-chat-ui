@@ -7,10 +7,11 @@ use super::super::{
     },
     types::{AcpPermissionDecision, AcpTransportEvent},
 };
-use agent_client_protocol::schema::v1::{
+use agent_client_protocol::Error;
+use agent_client_protocol::v1::Responder;
+use agent_client_protocol::v1::schema::{
     RequestPermissionRequest, RequestPermissionResponse, SessionNotification, SessionUpdate,
 };
-use agent_client_protocol::{Error, Responder};
 use std::sync::{
     Arc,
     atomic::{AtomicU64, Ordering},

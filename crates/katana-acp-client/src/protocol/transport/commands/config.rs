@@ -3,11 +3,15 @@ use crate::protocol::transport::{
     config_state::SessionConfigState, session_config::project_config_options,
     types::AcpTransportEvent,
 };
-use agent_client_protocol::schema::v1::{
+use agent_client_protocol::Agent;
+use agent_client_protocol::v1::ConnectionTo;
+use agent_client_protocol::v1::schema::{
     SessionConfigValueId, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
 };
-use agent_client_protocol::{Agent, ConnectionTo};
 use tokio::sync::mpsc;
+
+#[cfg(test)]
+mod boundary_tests;
 
 pub(super) struct ConfigRequest {
     connection: ConnectionTo<Agent>,
@@ -149,8 +153,8 @@ pub(super) fn config_result_events(
 fn is_config_rejection(error: &agent_client_protocol::Error) -> bool {
     matches!(
         error.code,
-        agent_client_protocol::ErrorCode::InvalidRequest
-            | agent_client_protocol::ErrorCode::MethodNotFound
-            | agent_client_protocol::ErrorCode::InvalidParams
+        agent_client_protocol::ErrorCode::INVALID_REQUEST
+            | agent_client_protocol::ErrorCode::METHOD_NOT_FOUND
+            | agent_client_protocol::ErrorCode::INVALID_PARAMS
     )
 }

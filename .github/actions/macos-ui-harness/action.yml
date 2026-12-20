@@ -1,0 +1,14 @@
+name: macOS UI harness
+description: Verify every screenshot and preserve PNGs on failure
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: just ci-ui
+    - name: Preserve failed macOS screenshot comparison
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: macos-harness-${{ github.run_id }}-${{ github.run_attempt }}
+        path: target/harness-screenshots/*.png
+        if-no-files-found: warn

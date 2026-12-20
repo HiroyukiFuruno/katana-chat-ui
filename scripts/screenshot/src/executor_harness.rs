@@ -37,7 +37,7 @@ pub fn run(request: &Request, output_dir: &Path) -> Result<()> {
     image
         .save(&output_path)
         .with_context(|| format!("failed to save screenshot: {}", output_path.display()))?;
-    validate_screenshot_hash(&output_path, &request.baseline_sha256)?;
+    validate_screenshot_hash(&output_path, crate::baseline::expected(request)?)?;
     Ok(())
 }
 
@@ -152,6 +152,7 @@ mod tests {
             scenario: Scenario::default(),
             output_name: "texture-capacity.png".into(),
             baseline_sha256: "0".repeat(64),
+            baseline_sha256_macos26_arm64: None,
         }
     }
 }

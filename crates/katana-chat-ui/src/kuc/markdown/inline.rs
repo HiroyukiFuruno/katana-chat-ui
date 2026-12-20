@@ -18,10 +18,9 @@ pub(super) fn text_node(
 pub(super) fn code_text_node(code: &str, node_id: &str, language: &str) -> UiNode {
     UiNode::new(UiNodeKind::Text, code)
         .stable_node_id(node_id)
-        .text(text_props(
-            &format!("markdown-code-{language}"),
-            vec![code_span(code)],
-        ))
+        .font_role("code")
+        .accessibility_label(format!("Code block ({language})"))
+        .text(text_props("code", vec![code_span(code)]))
 }
 
 fn code_span(code: &str) -> UiTextSpan {
@@ -111,3 +110,7 @@ fn image_span(alt: &str, destination: &str) -> UiTextSpan {
     let text = if alt.is_empty() { destination } else { alt };
     linked_span(text, destination)
 }
+
+#[cfg(test)]
+#[path = "code_tests.rs"]
+mod code_tests;

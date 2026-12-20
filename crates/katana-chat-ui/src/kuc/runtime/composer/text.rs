@@ -16,9 +16,12 @@ pub(super) fn layout(
     viewport: ChatUiRuntimeViewport,
 ) -> Result<TextSurfaceLayout, ChatUiRuntimeError> {
     let value = render_text(&runtime.composer, "");
+    let text_bounds = super::pixels::text_bounds(bounds);
     let origin = TextSurfacePoint::new(
-        bounds.x.saturating_add(COMPOSER_PADDING as i32),
-        bounds.y.saturating_add(COMPOSER_PADDING as i32),
+        text_bounds.x,
+        text_bounds
+            .y
+            .saturating_sub(runtime.composer.state().scroll_y),
     );
     if value.is_empty() {
         /* WHY: 空文字には測定対象がないため、値へ追加せずKUCの空白行からcaretの高さを得る。 */
@@ -123,7 +126,40 @@ fn raster(
 ) -> Result<PlatformTextRaster, ChatUiRuntimeError> {
     let mut request =
         PlatformTextRasterRequest::from_text(text, runtime.font.clone(), runtime.composer_text);
-    request.max_width_px = Some(bounds.width.saturating_sub((COMPOSER_PADDING * 2) as u32) as f32);
+    request.max_width_px = Some(super::pixels::text_bounds(bounds).width as f32);
     request.scale_factor = viewport.scale_factor;
     runtime.rasterizer.rasterize(&request).map_err(Into::into)
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::{composed_text, ordered_range};
+    use katana_ui_core::atom::{TextAreaCompositionPhase, TextAreaCompositionState};
+
+    #[test]
+    fn composition_normalizes_reversed_ranges_and_preserves_invalid_utf8_boundaries() {
+        let composition = TextAreaCompositionState::new(TextAreaCompositionPhase::Start, "new", 3);
+        assert_eq!(ordered_range("abc", 99, 1), (1, 3));
+        assert_eq!(composed_text("abc", 3, 1, &composition), "anew");
+        assert_eq!(composed_text("日本語", 1, 2, &composition), "日本語");
+    }
+
+    #[test]
+    fn empty_value_and_placeholder_paint_no_pixels() -> Result<(), Box<dyn std::error::Error>> {
+        let surface =
+            crate::ChatUiSurface::from_render_model(&crate::ChatSession::new().render_model());
+        let mut runtime = crate::kuc::runtime::ChatUiRuntime::light(&surface)?;
+        let mut canvas = katana_ui_core::raster_host::Canvas::new(20, 20, 0x123456);
+        let before = canvas.pixels().to_vec();
+        let painted = super::paint(
+            &mut runtime,
+            &mut canvas,
+            katana_ui_core::render_model::UiRect::new(0, 0, 20, 20),
+            crate::kuc::runtime::ChatUiRuntimeViewport::new(20, 20, 1.0),
+            "",
+        );
+        assert!(painted.is_ok(), "unexpected paint error: {painted:?}");
+        assert_eq!(canvas.pixels(), before);
+        Ok(())
+    }
 }

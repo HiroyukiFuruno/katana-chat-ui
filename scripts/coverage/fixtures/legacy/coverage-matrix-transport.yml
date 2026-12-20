@@ -1,0 +1,51 @@
+name: Coverage matrix concrete transport diagnostic (formal closed)
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_head:
+        description: Exact existing Draft-reviewed candidate commit locator
+        required: true
+        type: string
+      root_comment_id:
+        description: Existing Root technical handoff V6 comment locator
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+jobs:
+  transport-diagnostic:
+    runs-on: macos-14
+    steps:
+      # Trusted verifier from workflow ref; comment never selects executable code.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.candidate_head }}
+          path: .coverage-candidate
+          persist-credentials: false
+      - name: Fetch producers and existing Root documents then materialize explicit prefix roots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_HEAD: ${{ inputs.candidate_head }}
+          ROOT_COMMENT_ID: ${{ inputs.root_comment_id }}
+        run: |
+          python3 -I -S -B scripts/coverage/transport_v8.py \
+            --comment-id "$ROOT_COMMENT_ID" --head "$CANDIDATE_HEAD" \
+            --candidate-checkout "$GITHUB_WORKSPACE/.coverage-candidate" --collect \
+            --staging "$GITHUB_WORKSPACE/tmp/coverage-required/transport/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --materialized "$GITHUB_WORKSPACE/tmp/coverage-required/materialized/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Refuse formal admission until live canonical transport and native acceptance
+        run: |
+          python3 -B -c 'from pathlib import Path; import sys; sys.path.insert(0, "scripts/coverage"); from required import admit; admit(None)'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: transport-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            tmp/coverage-required/transport
+            tmp/coverage-required/materialized
+          if-no-files-found: error

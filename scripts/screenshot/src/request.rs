@@ -15,6 +15,7 @@ pub struct Request {
     #[serde(default = "default_output_name")]
     pub output_name: String,
     pub baseline_sha256: String,
+    pub baseline_sha256_macos26_arm64: Option<String>,
 }
 
 impl Request {
@@ -23,6 +24,9 @@ impl Request {
             bail!("unsupported schema_version: {}", self.schema_version);
         }
         validate_sha256(&self.baseline_sha256)?;
+        if let Some(hash) = &self.baseline_sha256_macos26_arm64 {
+            validate_sha256(hash)?;
+        }
         self.viewport.validate()?;
         self.scenario.validate()
     }

@@ -165,3 +165,31 @@ fn append_context_details(
         }));
     }
 }
+#[cfg(test)]
+mod coverage_tests {
+    #[test]
+    fn absent_identity_does_not_hide_provided_operation_details() {
+        let request = super::ChatUiPermissionRequestSurface {
+            request_id: 7,
+            tool_call_id: None,
+            title: None,
+            details: vec!["Read README.md".into()],
+            options: Vec::new(),
+        };
+        let lines = super::context_lines(&request);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].0, "chat.permission.context.detail.0");
+        assert_eq!(lines[0].2, "Read README.md");
+    }
+
+    #[test]
+    fn absent_permission_request_produces_a_hidden_empty_panel()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let surface =
+            crate::ChatUiSurface::from_render_model(&crate::ChatSession::new().render_model());
+        let panel = super::panel(&surface.vendor_bar, 0, 100, 80, 40, 40)?;
+        assert!(!panel.props().common.visible);
+        assert!(panel.children().is_empty());
+        Ok(())
+    }
+}

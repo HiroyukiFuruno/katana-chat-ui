@@ -1,0 +1,684 @@
+{
+  "chrome": {
+    "title": "katana-chat-ui",
+    "provider_icon": {
+      "asset_id": "provider:claude-code",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"provider-claude-code\" viewBox=\"0 0 24 24\"><path d=\"m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z\" fill=\"currentColor\"/></svg>"
+    },
+    "new_chat": {
+      "id": "new-chat",
+      "label": "New chat",
+      "icon": {
+        "asset_id": "new-chat",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"new-chat\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>"
+      },
+      "enabled": true
+    },
+    "history": {
+      "id": "history",
+      "label": "History",
+      "icon": {
+        "asset_id": "history",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"history\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 3v6h6\"/><path d=\"M12 7v5l3 2\"/></svg>"
+      },
+      "enabled": true
+    }
+  },
+  "history_panel": {
+    "visible": false,
+    "label": "History",
+    "empty_label": "No history",
+    "sessions": []
+  },
+  "message_list": {
+    "messages": [
+      {
+        "id": 1,
+        "role": "User",
+        "role_label": "User",
+        "status": "Complete",
+        "status_label": "",
+        "activity": null,
+        "alignment": "Trailing",
+        "body": "hello",
+        "blocks": [
+          {
+            "Paragraph": {
+              "segments": [
+                {
+                  "Text": "hello"
+                }
+              ]
+            }
+          }
+        ],
+        "thinking": null,
+        "outputs": [],
+        "attachments": []
+      },
+      {
+        "id": 2,
+        "role": "Assistant",
+        "role_label": "Assistant",
+        "status": "Complete",
+        "status_label": "",
+        "activity": null,
+        "alignment": "Leading",
+        "body": "mock provider response\nprovider is mocked\noutput is captured headlessly",
+        "blocks": [
+          {
+            "Paragraph": {
+              "segments": [
+                {
+                  "Text": "mock provider response"
+                }
+              ]
+            }
+          },
+          {
+            "List": {
+              "kind": "Unordered",
+              "items": [
+                {
+                  "checked": null,
+                  "content": {
+                    "segments": [
+                      {
+                        "Text": "provider is mocked"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "checked": null,
+                  "content": {
+                    "segments": [
+                      {
+                        "Text": "output is captured headlessly"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "thinking": null,
+        "outputs": [],
+        "attachments": []
+      },
+      {
+        "id": 3,
+        "role": "User",
+        "role_label": "User",
+        "status": "Complete",
+        "status_label": "",
+        "activity": null,
+        "alignment": "Trailing",
+        "body": "goodbye",
+        "blocks": [
+          {
+            "Paragraph": {
+              "segments": [
+                {
+                  "Text": "goodbye"
+                }
+              ]
+            }
+          }
+        ],
+        "thinking": null,
+        "outputs": [],
+        "attachments": []
+      },
+      {
+        "id": 4,
+        "role": "Assistant",
+        "role_label": "Assistant",
+        "status": "Complete",
+        "status_label": "",
+        "activity": null,
+        "alignment": "Leading",
+        "body": "mock provider response\n```rust\nfn main() {}\n\n```",
+        "blocks": [
+          {
+            "Paragraph": {
+              "segments": [
+                {
+                  "Text": "mock provider response"
+                }
+              ]
+            }
+          },
+          {
+            "CodeBlock": {
+              "language": "rust",
+              "code": "fn main() {}\n"
+            }
+          }
+        ],
+        "thinking": null,
+        "outputs": [],
+        "attachments": []
+      }
+    ]
+  },
+  "messages": [
+    {
+      "id": 1,
+      "role": "User",
+      "role_label": "User",
+      "status": "Complete",
+      "status_label": "",
+      "activity": null,
+      "alignment": "Trailing",
+      "body": "hello",
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "hello"
+              }
+            ]
+          }
+        }
+      ],
+      "thinking": null,
+      "outputs": [],
+      "attachments": []
+    },
+    {
+      "id": 2,
+      "role": "Assistant",
+      "role_label": "Assistant",
+      "status": "Complete",
+      "status_label": "",
+      "activity": null,
+      "alignment": "Leading",
+      "body": "mock provider response\nprovider is mocked\noutput is captured headlessly",
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "mock provider response"
+              }
+            ]
+          }
+        },
+        {
+          "List": {
+            "kind": "Unordered",
+            "items": [
+              {
+                "checked": null,
+                "content": {
+                  "segments": [
+                    {
+                      "Text": "provider is mocked"
+                    }
+                  ]
+                }
+              },
+              {
+                "checked": null,
+                "content": {
+                  "segments": [
+                    {
+                      "Text": "output is captured headlessly"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "thinking": null,
+      "outputs": [],
+      "attachments": []
+    },
+    {
+      "id": 3,
+      "role": "User",
+      "role_label": "User",
+      "status": "Complete",
+      "status_label": "",
+      "activity": null,
+      "alignment": "Trailing",
+      "body": "goodbye",
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "goodbye"
+              }
+            ]
+          }
+        }
+      ],
+      "thinking": null,
+      "outputs": [],
+      "attachments": []
+    },
+    {
+      "id": 4,
+      "role": "Assistant",
+      "role_label": "Assistant",
+      "status": "Complete",
+      "status_label": "",
+      "activity": null,
+      "alignment": "Leading",
+      "body": "mock provider response\n```rust\nfn main() {}\n\n```",
+      "blocks": [
+        {
+          "Paragraph": {
+            "segments": [
+              {
+                "Text": "mock provider response"
+              }
+            ]
+          }
+        },
+        {
+          "CodeBlock": {
+            "language": "rust",
+            "code": "fn main() {}\n"
+          }
+        }
+      ],
+      "thinking": null,
+      "outputs": [],
+      "attachments": []
+    }
+  ],
+  "composer": {
+    "text": "native coverage",
+    "input_kind": "ImeMultilineEditor",
+    "ime_enabled": true,
+    "attachments": [],
+    "send_available": true,
+    "send_enabled": false,
+    "stop_enabled": false,
+    "placeholder": "Ask anything",
+    "send_label": "Send",
+    "stop_label": "Stop",
+    "attach_label": "Attach",
+    "remove_attachment_label": "Remove attachment",
+    "slash_launcher": {
+      "visible": false,
+      "query": "",
+      "entries": []
+    },
+    "send_icon": {
+      "asset_id": "send",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"send\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5\"/><path d=\"m5 12 7-7 7 7\"/></svg>"
+    },
+    "stop_icon": {
+      "asset_id": "stop",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"stop\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"1\"/></svg>"
+    },
+    "attach_icon": {
+      "asset_id": "attach",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"attach\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"m21 8-10 10a5 5 0 0 1-7-7L14 1a3 3 0 1 1 4 4L8 15a1 1 0 1 1-2-2l10-10\"/></svg>"
+    },
+    "attach": {
+      "id": "attach",
+      "label": "Attach",
+      "icon": {
+        "asset_id": "attach",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"attach\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"m21 8-10 10a5 5 0 0 1-7-7L14 1a3 3 0 1 1 4 4L8 15a1 1 0 1 1-2-2l10-10\"/></svg>"
+      },
+      "enabled": true
+    },
+    "stop": {
+      "id": "stop",
+      "label": "Stop",
+      "icon": {
+        "asset_id": "stop",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"stop\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"1\"/></svg>"
+      },
+      "enabled": false
+    },
+    "send": {
+      "id": "send",
+      "label": "Send",
+      "icon": {
+        "asset_id": "send",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" data-kcu-icon=\"send\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5\"/><path d=\"m5 12 7-7 7 7\"/></svg>"
+      },
+      "enabled": false
+    }
+  },
+  "vendor_bar": {
+    "active_vendor_id": "claude-code",
+    "active_vendor_label": "Claude Code",
+    "vendor_options": [
+      {
+        "id": "claude-code",
+        "label": "Claude Code"
+      },
+      {
+        "id": "codex-cli",
+        "label": "Codex CLI"
+      },
+      {
+        "id": "github-copilot",
+        "label": "GitHub Copilot"
+      },
+      {
+        "id": "opencode",
+        "label": "OpenCode"
+      }
+    ],
+    "vendor_selector_label": "Provider",
+    "controls": [
+      {
+        "key": "model",
+        "label": "Model",
+        "value": "claude-sonnet-4-6",
+        "options": [
+          "claude-sonnet-4-6",
+          "claude-haiku-4-5"
+        ],
+        "option_labels": [
+          "claude-sonnet-4-6",
+          "claude-haiku-4-5"
+        ],
+        "enabled": true
+      },
+      {
+        "key": "thinking",
+        "label": "Thinking",
+        "value": "default",
+        "options": [
+          "default",
+          "low",
+          "medium",
+          "high"
+        ],
+        "option_labels": [
+          "default",
+          "low",
+          "medium",
+          "high"
+        ],
+        "enabled": true
+      },
+      {
+        "key": "permission",
+        "label": "Permissions",
+        "value": "default",
+        "options": [
+          "default",
+          "auto"
+        ],
+        "option_labels": [
+          "default",
+          "auto"
+        ],
+        "enabled": true
+      }
+    ],
+    "tools_visible": false,
+    "web_search_visible": false,
+    "permission_request": null
+  },
+  "usage": {
+    "used_tokens": 196608,
+    "max_tokens": 262144,
+    "context_percentage": 75,
+    "context_status": "Warning",
+    "account_label": "usage is unavailable"
+  },
+  "output_handoff": {
+    "label": "Output",
+    "outputs": [
+      {
+        "id": 1,
+        "source_message_id": 2,
+        "kind": {
+          "DiffCandidate": {
+            "target_path": "tmp/floem-generated.md",
+            "original_content": "before",
+            "updated_content": "after",
+            "unified_diff": "--- a/tmp/floem-generated.md\n+++ b/tmp/floem-generated.md\n@@ -1 +1 @@\n-before\n+after",
+            "summary": "sample diff"
+          }
+        },
+        "status": "Ready",
+        "actions": [
+          {
+            "output_id": 1,
+            "kind": "OpenPreview"
+          },
+          {
+            "output_id": 1,
+            "kind": "ApplyDiff"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "source_message_id": 4,
+        "kind": {
+          "DiffCandidate": {
+            "target_path": "src/lib.rs",
+            "original_content": "before",
+            "updated_content": "after",
+            "unified_diff": "--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1 +1 @@\n-before\n+after",
+            "summary": "sample diff"
+          }
+        },
+        "status": "Ready",
+        "actions": [
+          {
+            "output_id": 2,
+            "kind": "OpenPreview"
+          },
+          {
+            "output_id": 2,
+            "kind": "ApplyDiff"
+          }
+        ]
+      }
+    ],
+    "json_available": true
+  },
+  "vendor_ui": {
+    "pending_permission": null,
+    "active_vendor_id": "claude-code",
+    "active_vendor_label": "Claude Code",
+    "vendor_options": [
+      {
+        "id": "claude-code",
+        "label": "Claude Code"
+      },
+      {
+        "id": "codex-cli",
+        "label": "Codex CLI"
+      },
+      {
+        "id": "github-copilot",
+        "label": "GitHub Copilot"
+      },
+      {
+        "id": "opencode",
+        "label": "OpenCode"
+      }
+    ],
+    "controls": {
+      "active_vendor_id": "claude-code",
+      "active_vendor_label": "Claude Code",
+      "vendor_options": [
+        {
+          "id": "claude-code",
+          "label": "Claude Code"
+        },
+        {
+          "id": "codex-cli",
+          "label": "Codex CLI"
+        },
+        {
+          "id": "github-copilot",
+          "label": "GitHub Copilot"
+        },
+        {
+          "id": "opencode",
+          "label": "OpenCode"
+        }
+      ],
+      "endpoint": null,
+      "model": {
+        "key": "model",
+        "label": "model",
+        "selected_value": "claude-sonnet-4-6",
+        "options": [
+          "claude-sonnet-4-6",
+          "claude-haiku-4-5"
+        ],
+        "enabled": true,
+        "disabled_reason": null,
+        "source_urls": [
+          "https://code.claude.com/docs/en/model-config"
+        ]
+      },
+      "mode": null,
+      "thinking": {
+        "key": "thinking",
+        "label": "thinking",
+        "selected_value": "default",
+        "options": [
+          "default",
+          "low",
+          "medium",
+          "high"
+        ],
+        "enabled": true,
+        "disabled_reason": null,
+        "source_urls": [
+          "https://code.claude.com/docs/en/model-config"
+        ]
+      },
+      "permission": {
+        "key": "permission",
+        "label": "permission",
+        "selected_value": "default",
+        "options": [
+          "default",
+          "auto"
+        ],
+        "enabled": true,
+        "disabled_reason": null,
+        "source_urls": [
+          "https://code.claude.com/docs/en/settings"
+        ]
+      },
+      "tools_visible": false,
+      "web_search_visible": false,
+      "usage_visible": false,
+      "account_usage_visible": false
+    },
+    "model_selector_visible": true,
+    "mode_selector_visible": false,
+    "thinking_selector_visible": true,
+    "permission_mode_selector_visible": true,
+    "tool_approval_visible": false,
+    "web_search_visible": false,
+    "model_choices": [],
+    "model_labels": [
+      "claude-sonnet-4-6",
+      "claude-haiku-4-5"
+    ],
+    "mode_labels": [],
+    "thinking_labels": [
+      "default",
+      "low",
+      "medium",
+      "high"
+    ],
+    "permission_mode_labels": [
+      "default",
+      "auto"
+    ]
+  },
+  "vendor_controls": {
+    "active_vendor_id": "claude-code",
+    "active_vendor_label": "Claude Code",
+    "vendor_options": [
+      {
+        "id": "claude-code",
+        "label": "Claude Code"
+      },
+      {
+        "id": "codex-cli",
+        "label": "Codex CLI"
+      },
+      {
+        "id": "github-copilot",
+        "label": "GitHub Copilot"
+      },
+      {
+        "id": "opencode",
+        "label": "OpenCode"
+      }
+    ],
+    "endpoint": null,
+    "model": {
+      "key": "model",
+      "label": "model",
+      "selected_value": "claude-sonnet-4-6",
+      "options": [
+        "claude-sonnet-4-6",
+        "claude-haiku-4-5"
+      ],
+      "enabled": true,
+      "disabled_reason": null,
+      "source_urls": [
+        "https://code.claude.com/docs/en/model-config"
+      ]
+    },
+    "mode": null,
+    "thinking": {
+      "key": "thinking",
+      "label": "thinking",
+      "selected_value": "default",
+      "options": [
+        "default",
+        "low",
+        "medium",
+        "high"
+      ],
+      "enabled": true,
+      "disabled_reason": null,
+      "source_urls": [
+        "https://code.claude.com/docs/en/model-config"
+      ]
+    },
+    "permission": {
+      "key": "permission",
+      "label": "permission",
+      "selected_value": "default",
+      "options": [
+        "default",
+        "auto"
+      ],
+      "enabled": true,
+      "disabled_reason": null,
+      "source_urls": [
+        "https://code.claude.com/docs/en/settings"
+      ]
+    },
+    "tools_visible": false,
+    "web_search_visible": false,
+    "usage_visible": false,
+    "account_usage_visible": false
+  },
+  "vendor_selector_label": "Provider",
+  "model_selector_label": "Model",
+  "mode_selector_label": "Mode",
+  "thinking_selector_label": "Thinking",
+  "permission_mode_selector_label": "Permissions"
+}

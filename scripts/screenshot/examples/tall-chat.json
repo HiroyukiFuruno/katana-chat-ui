@@ -12,5 +12,6 @@
     "kind": "conversation"
   },
   "output_name": "tall-chat.png",
-  "baseline_sha256": "1658b747afbca1ac5540cee67c7098cf39e9666f70349b5573a2961c37434c35"
+  "baseline_sha256_macos26_arm64": "09e18bc8576edaa7b803caa3bad2afd6a889ea0e24e159ee45e22dd0bd953a5b",
+  "baseline_sha256": "261ae194b0e71fd0ea43a92eaab8c95205e900e53c2531c2c221235c77968f3f"
 }

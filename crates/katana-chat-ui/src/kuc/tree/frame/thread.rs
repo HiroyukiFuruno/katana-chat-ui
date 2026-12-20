@@ -1,6 +1,5 @@
 use super::{
-    ChatFrameLayout, ChatUiActionError, ChatUiSurface, HEADER_HEIGHT, content, output_handoff,
-    positioned,
+    ChatFrameLayout, ChatUiActionError, ChatUiSurface, content, output_handoff, positioned,
 };
 use katana_ui_core::render_model::{UiNode, UiScrollAreaProps};
 
@@ -30,7 +29,7 @@ pub(super) fn thread(
         content,
         "chat.frame.thread",
         layout,
-        HEADER_HEIGHT,
+        layout.thread_top,
         layout.thread_height,
     ))
 }

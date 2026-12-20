@@ -93,7 +93,7 @@ pub enum AcpTransportEvent {
     },
     SessionUpdate {
         session_id: String,
-        update: Box<agent_client_protocol::schema::v1::SessionUpdate>,
+        update: Box<agent_client_protocol::v1::schema::SessionUpdate>,
     },
     SessionConfigOptionsUpdated {
         session_id: String,

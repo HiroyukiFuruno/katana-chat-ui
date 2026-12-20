@@ -4,6 +4,22 @@ use super::{
 use katana_acp_client::AcpContentBlock;
 
 #[test]
+fn attachment_only_prompt_omits_blank_text_blocks() {
+    let mut draft = ChatInputDraft::new();
+    draft.set_text(" \n　");
+    assert!(draft.to_acp_content_blocks().is_empty());
+    draft.add_attachment(Attachment::image(ImageResource::new(
+        "image/png",
+        "host-image://1",
+        42,
+    )));
+    assert!(matches!(
+        draft.to_acp_content_blocks().as_slice(),
+        [AcpContentBlock::Image(_)]
+    ));
+}
+
+#[test]
 fn draft_converts_text_and_attachments_to_acp_content_blocks() {
     let mut draft = ChatInputDraft::new();
     draft.set_text("Summarize this file");

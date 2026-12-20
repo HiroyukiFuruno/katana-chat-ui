@@ -6,8 +6,9 @@ use super::{
     types::{AcpTransportCommand, AcpTransportEvent},
 };
 use crate::protocol::{AcpContentEncoder, AcpPromptCapabilities};
-use agent_client_protocol::schema::v1::{CancelNotification, PromptRequest, PromptResponse};
-use agent_client_protocol::{Agent, ConnectionTo, SentRequest};
+use agent_client_protocol::Agent;
+use agent_client_protocol::v1::schema::{CancelNotification, PromptRequest, PromptResponse};
+use agent_client_protocol::v1::{ConnectionTo, SentRequest};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -16,6 +17,9 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 mod config;
+
+#[cfg(test)]
+mod boundary_tests;
 
 use config::{ConfigRequest, config_worker, set_config};
 #[cfg(test)]

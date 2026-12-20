@@ -2,12 +2,12 @@ mod element;
 mod image;
 mod input;
 mod text;
+mod trace;
 
 #[cfg(test)]
 mod tests;
 
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui::{
     Bounds, ClipboardItem, Context, FocusHandle, Pixels, Render, RenderImage, Window, div,
@@ -122,17 +122,6 @@ impl GpuiKucView {
         Ok(())
     }
 
-    fn trace_ime_state(&mut self, marked: bool, source: &str) {
-        if std::env::var("KCU_IME_STATE_TRACE").as_deref() != Ok("1") {
-            return;
-        }
-        self.ime_trace_seq = self.ime_trace_seq.saturating_add(1);
-        eprintln!(
-            "{}",
-            ime_state_output(source, self.ime_trace_seq, SystemTime::now(), marked)
-        );
-    }
-
     pub(crate) fn local_point(&self, point: gpui::Point<Pixels>) -> Option<gpui::Point<Pixels>> {
         let bounds = self.paint_bounds?;
         Some(gpui::point(point.x - bounds.left(), point.y - bounds.top()))
@@ -194,7 +183,7 @@ impl Render for GpuiKucView {
             .on_mouse_move(cx.listener(input::pointer_drag))
             .on_mouse_up(gpui::MouseButton::Left, cx.listener(input::pointer_release))
             .on_key_down(cx.listener(input::key_down))
-            .on_scroll_wheel(cx.listener(input::scroll))
+            .on_scroll(cx.listener(input::scroll))
             .child(KucRasterElement::new(cx.entity()))
     }
 }
@@ -206,69 +195,5 @@ impl GpuiKucView {
             self.dispatch_input(ChatUiRuntimeInput::FocusLost, window, cx);
         }
         self.was_focused = focused;
-    }
-}
-
-fn ime_state_record(
-    source: &str,
-    sequence: u64,
-    observed_at: SystemTime,
-    marked: bool,
-) -> Result<String, &'static str> {
-    let seconds = observed_at
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| "before-unix-epoch")?
-        .as_secs_f64();
-    Ok(format!(
-        "KCU_IME_STATE {{\"kind\":\"ime-state\",\"source\":\"{source}\",\"seq\":{sequence},\"observed_at\":{seconds:.6},\"marked\":{marked}}}"
-    ))
-}
-
-fn ime_state_output(source: &str, sequence: u64, observed_at: SystemTime, marked: bool) -> String {
-    match ime_state_record(source, sequence, observed_at, marked) {
-        Ok(record) => record,
-        Err(error) => format!("KCU_IME_STATE_ERROR source={source} clock={error}"),
-    }
-}
-
-#[cfg(test)]
-mod ime_trace_tests {
-    use super::{ime_state_output, ime_state_record};
-    use std::time::{Duration, UNIX_EPOCH};
-
-    #[test]
-    fn formats_typed_state_record() -> Result<(), &'static str> {
-        let record = ime_state_record(
-            "gpui-native-marked-range",
-            7,
-            UNIX_EPOCH + Duration::from_secs_f64(12.5),
-            true,
-        )?;
-        assert!(record.contains("\"seq\":7"));
-        assert!(record.contains("\"source\":\"gpui-native-marked-range\""));
-        assert!(record.ends_with("\"marked\":true}"));
-        Ok(())
-    }
-
-    #[test]
-    fn rejects_pre_epoch_clock_without_state_record() {
-        assert_eq!(
-            ime_state_record(
-                "gpui-kuc-runtime-frame",
-                8,
-                UNIX_EPOCH - Duration::from_secs(1),
-                false,
-            ),
-            Err("before-unix-epoch")
-        );
-        assert_eq!(
-            ime_state_output(
-                "gpui-kuc-runtime-frame",
-                8,
-                UNIX_EPOCH - Duration::from_secs(1),
-                false,
-            ),
-            "KCU_IME_STATE_ERROR source=gpui-kuc-runtime-frame clock=before-unix-epoch"
-        );
     }
 }

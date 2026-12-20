@@ -1,5 +1,9 @@
 use crate::{ChatOutputKind, ChatSession, ChatUiSurface, FileCandidateOutput, OutputStatus};
 
+mod affordance;
+mod hierarchy;
+mod hierarchy_raster;
+mod projection;
 mod raster;
 
 #[test]

@@ -48,7 +48,7 @@ class DevCargoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             (root / "src").mkdir()
-            (root / "Cargo.toml").write_text('[package]\nname="probe"\nversion="0.1.0"\nedition="2021"\n')
+            (root / "Cargo.toml").write_text('[package]\nname="probe"\nversion="0.1.0"\nedition="2021"\n[workspace]\n')
             (root / "src/main.rs").write_text("fn main() {}")
             (root / "build.rs").write_text("""
 use std::{env, fs, path::Path, thread, time::Duration};
@@ -106,7 +106,7 @@ fn main() {
             root = Path(tmp) / "project"
             root.mkdir()
             (root / "src").mkdir()
-            (root / "Cargo.toml").write_text('[package]\nname="probe"\nversion="0.1.0"\nedition="2021"\n')
+            (root / "Cargo.toml").write_text('[package]\nname="probe"\nversion="0.1.0"\nedition="2021"\n[workspace]\n')
             src = root / "src/lib.rs"
             src.write_text('#[test] fn result() { assert_eq!(1,1); }')
             evidence = root / "target/evidence.txt"

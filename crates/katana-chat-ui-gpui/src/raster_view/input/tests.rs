@@ -43,6 +43,7 @@ fn invalid_utf16_ime_ranges_are_rejected_before_kuc_dispatch() {
     let reversed_selection = std::ops::Range { start: 3, end: 1 };
     assert_eq!(utf16::checked_byte_range(draft, reversed_selection), None);
     assert_eq!(utf16::checked_byte_range(draft, 0..5), None);
+    assert_eq!(utf16::slice("a😀", 1..2), None);
 }
 
 #[test]
@@ -78,6 +79,7 @@ fn key_down(is_held: bool, command: bool) -> KeyDownEvent {
             key_char: None,
         },
         is_held,
+        prefer_character_input: false,
     }
 }
 
@@ -113,4 +115,47 @@ fn surface(draft: &str) -> ChatUiSurface {
     session.set_provider_configured("KatanAgent");
     session.draft_mut().set_text(draft);
     ChatUiSurface::from_render_model(&session.render_model())
+}
+
+#[test]
+fn navigation_keys_map_without_treating_arbitrary_keys_as_text() {
+    use katana_chat_ui::kuc::ChatUiRuntimeKey as Key;
+    for (native, expected) in [
+        ("backspace", Key::Backspace),
+        ("delete", Key::Delete),
+        ("left", Key::ArrowLeft),
+        ("right", Key::ArrowRight),
+        ("home", Key::Home),
+        ("end", Key::End),
+        ("a", Key::CommandA),
+    ] {
+        let mut event = key_down(false, true);
+        event.keystroke.key = native.into();
+        assert_eq!(super::runtime_key(&event), Some(expected));
+    }
+    let mut unknown = key_down(false, false);
+    unknown.keystroke.key = "escape".into();
+    assert_eq!(super::runtime_key(&unknown), None);
+}
+
+#[test]
+fn composition_updates_keep_the_original_replacement_and_map_virtual_endpoints()
+-> Result<(), String> {
+    use super::CompositionState;
+    let state = CompositionState::new("abcdef", Some(1..5), None, 0..0, "XY", None)
+        .ok_or("initial composition")?;
+    assert_eq!(state.document_text("abcdef").as_deref(), Some("aXYf"));
+    assert_eq!(state.commit_range("abcdef", Some(2..2)), Some(1..5));
+    assert_eq!(state.commit_range("abcdef", Some(3..4)), Some(5..6));
+    assert_eq!(state.commit_range("abcdef", None), Some(1..5));
+    let updated = CompositionState::new("abcdef", None, Some(&state), 0..0, "日", None)
+        .ok_or("updated composition")?;
+    assert_eq!(updated.document_text("abcdef").as_deref(), Some("a日f"));
+    assert!(updated.document_text("").is_none());
+    assert!(updated.commit_range("abcdef", Some(99..100)).is_none());
+    assert!(CompositionState::new("abc", None, None, 99..100, "x", None).is_none());
+    let expanded = CompositionState::new("abc", Some(1..2), None, 0..0, "WXYZ", None)
+        .ok_or("expanded composition")?;
+    assert_eq!(expanded.commit_range("abc", Some(5..6)), Some(2..3));
+    Ok(())
 }

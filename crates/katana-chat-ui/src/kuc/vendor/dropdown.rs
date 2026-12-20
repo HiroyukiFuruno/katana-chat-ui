@@ -2,7 +2,6 @@ use super::{ChatUiActionError, node};
 use crate::{ChatUiAction, ChatUiVendorBarSurface, ChatUiVendorControlSurface};
 use katana_ui_core::render_model::{UiDimension, UiNode, UiNodeKind};
 
-pub(in crate::kuc) const OPTION_STEP: u16 = 28;
 const PROVIDER_SELECTOR: &str = "chat.chrome.provider-selector";
 const CONTROL_PREFIX: &str = "chat.composer.control.";
 

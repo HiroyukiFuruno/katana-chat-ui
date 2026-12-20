@@ -3,57 +3,18 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
-import stat
 import subprocess
 import sys
 from pathlib import Path
 
+from push_snapshot import source_snapshot
 from issue_gate import GateError, default_branch, git, git_environment, git_process, issue_numbers, validate_dependency_updates
 
 
 def _is_zero_sha(value: str) -> bool:
     return bool(value) and set(value) == {"0"}
-
-
-def _file_digest(path: Path) -> str:
-    metadata = path.lstat()
-    digest = hashlib.sha256(str(stat.S_IMODE(metadata.st_mode)).encode())
-    if path.is_symlink():
-        payload = b"symlink\0" + str(path.readlink()).encode()
-    else:
-        if not stat.S_ISREG(metadata.st_mode):
-            raise GateError(f"cannot snapshot non-regular untracked path {path}")
-        payload = path.read_bytes()
-    digest.update(payload)
-    return digest.hexdigest()
-
-
-def source_snapshot(repo: Path) -> tuple[str, str, bool]:
-    head = str(git(repo, "rev-parse", "HEAD")).strip()
-    status = git(repo, "status", "--porcelain=v2", "--untracked-files=all", "-z", text=False)
-    staged = git(repo, "diff", "--cached", "--binary", "HEAD", text=False)
-    unstaged = git(repo, "diff", "--binary", text=False)
-    untracked = git(repo, "ls-files", "--others", "--exclude-standard", "-z", text=False)
-    assert isinstance(status, bytes) and isinstance(staged, bytes) and isinstance(unstaged, bytes) and isinstance(untracked, bytes)
-    digest = hashlib.sha256()
-    digest.update(status)
-    digest.update(b"\0staged\0")
-    digest.update(staged)
-    digest.update(b"\0unstaged\0")
-    digest.update(unstaged)
-    for raw_path in sorted(item for item in untracked.split(b"\0") if item):
-        relative = raw_path.decode("utf-8", errors="surrogateescape")
-        digest.update(b"\0untracked\0")
-        digest.update(raw_path)
-        full_path = repo / relative
-        try:
-            digest.update(_file_digest(full_path).encode())
-        except (OSError, IsADirectoryError) as error:
-            raise GateError(f"cannot snapshot untracked path {relative}: {error}") from error
-    return head, digest.hexdigest(), bool(status)
 
 
 def release_gate_environment(repo: Path) -> tuple[dict[str, str], str | None]:
@@ -146,8 +107,8 @@ def run_dispatch(repo: Path, push_text: str, remote_name: str = "origin") -> int
         print(f"pre-push dispatcher: {error}", file=sys.stderr)
         return 1
     environment, coverage_error = release_gate_environment(repo)
-    # Documentation steps operate on exact candidate blobs. Unknown, dirty,
-    # non-HEAD, or malformed pushes retain the original full release gate.
+    environment["KCU_COVERAGE_REQUIRE_CLEAN_HEAD"] = "1"
+    # 変更範囲を確定できない場合と公開ブランチは全検査を維持する。
     docs_only = False
     if not before[2] and remote_name == "origin":
         try:

@@ -4,6 +4,7 @@ use eframe::egui;
 use katana_chat_ui::{ChatSession, ChatUiSurface};
 
 mod actions;
+mod controller_error_contracts;
 mod ime_anchor;
 mod input;
 
@@ -87,7 +88,7 @@ pub(super) fn verify_headless_kuc_upload(
         .set
         .values()
         .flatten()
-        .any(|delta| delta.image.size() == expected_size);
+        .any(|delta| delta.image.resolution() == expected_size);
     output.textures_delta.clear();
     if uploaded {
         Ok(())
@@ -102,7 +103,9 @@ fn assert_no_kuc_upload(output: &mut egui::FullOutput, expected_size: [usize; 2]
         .set
         .values()
         .flatten()
-        .any(|delta| delta.image.size() == expected_size);
+        .any(|delta| delta.image.resolution() == expected_size);
     output.textures_delta.clear();
     assert!(!uploaded);
 }
+
+mod effects;

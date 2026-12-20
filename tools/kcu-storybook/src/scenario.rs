@@ -1,5 +1,7 @@
 use katana_chat_ui::{ChatSession, ContextUsageSnapshot, VendorUiState};
 
+use crate::error::{StorybookResult, session_step};
+
 pub(crate) const STORYBOOK_HISTORY_ID: &str = "storybook-reference";
 const VENDORS: &[&str] = &["codex-cli", "claude-code", "github-copilot", "katanagent"];
 const SCROLL_FIXTURE_SECTIONS: &[&str] = &[
@@ -13,7 +15,7 @@ const SCROLL_FIXTURE_SECTIONS: &[&str] = &[
     "実providerとの通信はhost application側で明示的に設定した場合だけ開始されます。",
 ];
 
-pub(crate) fn seeded_session() -> Result<ChatSession, String> {
+pub(crate) fn seeded_session() -> StorybookResult<ChatSession> {
     let mut session = ChatSession::new();
     session.set_title("KCU Storybook");
     session.set_provider_configured("Storybook fixture");
@@ -23,30 +25,26 @@ pub(crate) fn seeded_session() -> Result<ChatSession, String> {
     session
         .draft_mut()
         .set_text("KCU Storybook では何を確認できますか？");
-    session.submit_draft().map_err(|error| error.to_string())?;
-    session
-        .start_assistant_stream("# KCU Storybook\n\n公開 KUC の共通 runtime を通る対話確認面です。")
-        .map_err(|error| error.to_string())?;
-    session
-        .append_assistant_chunk(
+    session_step(session.submit_draft())?;
+    session_step(session.start_assistant_stream(
+        "# KCU Storybook\n\n公開 KUC の共通 runtime を通る対話確認面です。",
+    ))?;
+    session_step(session.append_assistant_chunk(
             "\n\n- provider を使わない fixture\n- 日本語入力と Command+Enter\n- provider / model 選択\n- 履歴、新規チャット、Markdown と scroll",
-        )
-        .map_err(|error| error.to_string())?;
+        ))?;
     for (index, section) in SCROLL_FIXTURE_SECTIONS.iter().enumerate() {
-        session
-            .append_assistant_chunk(format!("\n\n## Scroll fixture {}\n\n{section}", index + 1))
-            .map_err(|error| error.to_string())?;
+        session_step(
+            session.append_assistant_chunk(format!(
+                "\n\n## Scroll fixture {}\n\n{section}",
+                index + 1
+            )),
+        )?;
     }
-    session
-        .finish_assistant_message()
-        .map_err(|error| error.to_string())?;
+    session_step(session.finish_assistant_message())?;
     Ok(session)
 }
 
-pub(crate) fn vendor_state(vendor_id: &str) -> Result<VendorUiState, String> {
-    if !VENDORS.contains(&vendor_id) {
-        return Err(format!("unsupported Storybook vendor: {vendor_id}"));
-    }
+pub(crate) fn vendor_state(vendor_id: &str) -> StorybookResult<VendorUiState> {
     let available = VENDORS.iter().map(ToString::to_string).collect();
     let state = match vendor_id {
         "codex-cli" => VendorUiState::for_vendor(vendor_id)
@@ -58,25 +56,49 @@ pub(crate) fn vendor_state(vendor_id: &str) -> Result<VendorUiState, String> {
             .with_thinking(vec!["default".into(), "high".into()], "default"),
         "github-copilot" => VendorUiState::for_vendor(vendor_id).with_available_vendors(available),
         "katanagent" => VendorUiState::for_vendor(vendor_id).with_available_vendors(available),
-        _ => return Err(format!("unsupported Storybook vendor: {vendor_id}")),
+        _ => return Err(unsupported_vendor(vendor_id)),
     };
     Ok(state)
 }
 
-pub(crate) fn provider_label(vendor_id: &str) -> Result<&'static str, String> {
+pub(crate) fn provider_label(vendor_id: &str) -> StorybookResult<&'static str> {
     match vendor_id {
         "codex-cli" => Ok("Codex CLI"),
         "claude-code" => Ok("Claude Code"),
         "github-copilot" => Ok("GitHub Copilot"),
         "katanagent" => Ok("KatanAgent"),
-        _ => Err(format!("unsupported Storybook vendor: {vendor_id}")),
+        _ => Err(unsupported_vendor(vendor_id)),
     }
+}
+
+fn unsupported_vendor(vendor_id: &str) -> String {
+    format!("unsupported Storybook vendor: {vendor_id}")
 }
 
 #[cfg(test)]
 mod tests {
     use super::{seeded_session, vendor_state};
     use katana_chat_ui::ChatUiSurface;
+
+    #[test]
+    fn invalid_vendor_state_is_rejected_and_known_provider_labels_are_exact() {
+        assert_eq!(
+            vendor_state("unsupported").err().as_deref(),
+            Some("unsupported Storybook vendor: unsupported")
+        );
+        for (vendor, label) in [
+            ("codex-cli", "Codex CLI"),
+            ("claude-code", "Claude Code"),
+            ("github-copilot", "GitHub Copilot"),
+            ("katanagent", "KatanAgent"),
+        ] {
+            assert_eq!(super::provider_label(vendor), Ok(label));
+        }
+        assert_eq!(
+            super::provider_label("unsupported"),
+            Err("unsupported Storybook vendor: unsupported".into())
+        );
+    }
 
     #[test]
     fn fixture_uses_all_required_multi_vendor_options() -> Result<(), String> {

@@ -5,7 +5,7 @@ use katana_chat_ui::{
         ChatUiRuntimeViewport,
     },
 };
-use katana_ui_core::render_model::UiNode;
+use katana_ui_core::{raster_host::UiTreeHitRect, render_model::UiNode};
 
 use super::fixture::{STANDARD_HEIGHT, STANDARD_WIDTH, standard_surface};
 
@@ -101,12 +101,12 @@ pub(super) fn composer_rect(frame: &ChatUiRuntimeFrame) -> (usize, usize, usize)
 pub(super) fn node_rect(
     frame: &ChatUiRuntimeFrame,
     id: &str,
-) -> Result<(usize, usize, usize), String> {
+) -> Result<(usize, usize, usize, usize), String> {
     frame
         .node_hits
         .iter()
         .find(|hit| hit.node_id.as_str() == id)
-        .map(|hit| (hit.rect.x, hit.rect.y, hit.rect.width))
+        .map(|hit| (hit.rect.x, hit.rect.y, hit.rect.width, hit.rect.height))
         .ok_or_else(|| format!("KUC node is missing: {id}"))
 }
 
@@ -128,12 +128,15 @@ pub(super) fn action_center(frame: &ChatUiRuntimeFrame, value: &str) -> Result<(
         .ok_or_else(|| format!("KUC action hit is missing: {value}"))
 }
 
-pub(super) fn action_left(frame: &ChatUiRuntimeFrame, value: &str) -> Result<usize, String> {
+pub(super) fn action_bounds(
+    frame: &ChatUiRuntimeFrame,
+    value: &str,
+) -> Result<UiTreeHitRect, String> {
     frame
         .action_hits
         .iter()
         .find(|hit| hit.action.payload.contains(value))
-        .map(|hit| hit.rect.x)
+        .map(|hit| hit.rect)
         .ok_or_else(|| format!("KUC action hit is missing: {value}"))
 }
 

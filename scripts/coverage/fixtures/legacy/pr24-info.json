@@ -1,0 +1,54 @@
+{
+  "kind": "read-only GitHub primary connector response; historical PR24, not current release approval",
+  "tool": "github.get_pr_info",
+  "response": {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Action completed."
+        }
+      ],
+      "structuredContent": {
+        "url": "https://github.com/HiroyukiFuruno/katana-chat-ui/pull/24",
+        "number": 24,
+        "state": "closed",
+        "merged": true,
+        "mergeable": false,
+        "draft": false,
+        "body": "<!-- I want to review in Japanese. -->\n\n## 概要\n\ncrates.io の KAL v0.5.4 を採用し、メンバーパッケージから実行する既存 AST ゲートの検査漏れを修正します。Closes #23\n\n## 対応\n\n- `kal.json` のワークスペース入力とルール別入力をワークスペース基準で解決。\n- 外部テストモジュール後の本番行と関数長を、既存ゲートで回帰確認。\n- 実際の走査で検出された違反を責務の分離、可視範囲の縮小、名前付き定数で修正。閾値・対象・除外設定と公開 API を維持。\n- Cargo.lock の公開版と依存更新の証跡を記録。\n\n## 検証\n\n- `just ast-lint` の全20件が成功。ファイル長と関数長の回帰を含む。\n- `just check` でワークスペース全289件、macOS のホスト検査、Linux arm64 の画面比較・Storybook・コンテナ検査が成功。\n- 署名付きコミットのプッシュ前に、既存フックで `just release-verify` と依存更新の証跡を検証。\n\nKAL 側の相対パス問題は HiroyukiFuruno/katana-ast-lint#22 で追跡します。\n\n## Linux CI の再検証\n\n`ubuntu-latest` が Ubuntu 26.04 になり、実行環境の Noto Color Emoji が公開 KUC 0.6.0 の期待ハッシュと一致しないことを確認しました。Ubuntu 24.04 の公式パッケージから抽出したフォントの SHA-256 が KUC の期待値と一致するため、`test` と `coverage` の実行環境を `ubuntu-24.04` に固定します。テスト内容とカバレッジ基準は維持します。\n\n- [初回 CI](https://github.com/HiroyukiFuruno/katana-chat-ui/actions/runs/42168988816)\n- [GitHub ランナー移行案内](https://github.com/actions/runner-images/issues/14748)\n- [Ubuntu 24.04 の公式フォントパッケージ](https://packages.ubuntu.com/noble-updates/fonts-noto-color-emoji)\n",
+        "title": "fix: KAL v0.5.4 を採用し AST 検査漏れを修正",
+        "base": "master",
+        "base_sha": "4b15b120f5e48d7287112b038eba8b7273e49105",
+        "head": "release/kal-0.5.4-kcu",
+        "head_sha": "9e1fba9b35c1d4b9885897fc3cd9abf93ea3b744",
+        "head_repo_id": 1228371463,
+        "head_repo_full_name": "HiroyukiFuruno/katana-chat-ui",
+        "merge_commit_sha": "fa33e365dbc898f52f39ab7907c0598325f5be2e",
+        "user": {
+          "login": "HiroyukiFuruno",
+          "name": "HiroyukiFuruno",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/58550284?v=4",
+          "id": 58550284
+        },
+        "requested_reviewers": null,
+        "requested_team_reviewers": null,
+        "diff": null,
+        "comments": null,
+        "created_at": "2026-11-06T05:32:08Z",
+        "updated_at": "2026-11-06T06:12:48Z",
+        "closed_at": "2026-11-06T06:12:48Z",
+        "merged_at": "2026-11-06T06:12:47Z",
+        "commits": 2,
+        "changed_files": 54,
+        "additions": 1977,
+        "deletions": 1678,
+        "display_url": "https://github.com/HiroyukiFuruno/katana-chat-ui/pull/24",
+        "display_title": "fix: KAL v0.5.4 を採用し AST 検査漏れを修正"
+      },
+      "isError": false
+    }
+  }
+}

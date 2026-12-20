@@ -1,4 +1,4 @@
-FROM rust:1.99.1-bookworm
+FROM rust:1.100.1-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
     clang cmake pkg-config libclang-dev libfontconfig1-dev libfreetype6-dev \
     libx11-dev libx11-xcb-dev libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev \

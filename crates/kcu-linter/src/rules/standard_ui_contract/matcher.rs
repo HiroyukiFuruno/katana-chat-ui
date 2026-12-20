@@ -1,6 +1,9 @@
 use quote::ToTokens;
 use std::path::Path;
 
+#[cfg(test)]
+mod tests;
+
 const FLOEM_RENDERER_PATH: &str = "crates/katana-chat-ui-floem/src/";
 const MANUAL_HOST_PATH: &str = "tools/manual-host-";
 const REQUIRED_CHAT_SURFACE_FIELDS: [&str; 4] =

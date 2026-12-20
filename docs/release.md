@@ -1,5 +1,19 @@
 # リリース手順
 
+## KCU 0.2.3の現在地と共通chain運用（準備中）
+
+0.2.3は未公開で、行カバレッジ100%・未到達行0および正式公開の合格は未達である。この記録時点の751 source候補も、直近のUNIT追加後の全体測定は未完了。過去cohortやfocused成功から未到達数を減算せず、最終source・全7locksに束縛した測定で確認する。以下は共通chainへ切り替えるための運用であり、候補scriptsや文書の検証を実CI成功とは扱わない。
+
+既知のLinux表示制限は#7/#11の2件だけを後続化し、原単色画像1件は独立追跡する。新しい失敗へ後続化を広げない。[#26](https://github.com/HiroyukiFuruno/katana-chat-ui/issues/26)のfocus loss修正は未公開で、この後続化の対象外である。公開後はregistry-onlyの全5 crate・独立consumerを検証し、同じ公開版binaryでappと対話Storybookの起動・操作・paint・自然終了、専用background displayで3 host実IMEを再確認する。旧driverの終了0をappの自然終了へ読み替えず、旧版受入で代用しない。
+
+共通chain採用後の手順は次のとおりとする。既存の非coverage検査・package・未公開版拒否・画像基準・公開順序は維持する。
+
+1. ローカルの`just coverage`は自足したfresh測定と同じ公式集約で100%/未到達0を検査する。通常はdirty snapshotも測定し、pre-pushの既存`just release-verify`経路はclean exact HEADを追加検査する。未来のCI成功をローカル検査の前提にしない。
+2. 同じ`ci.yml`内でMac全測定→native全4 Cargo role→`if: always()`の`coverage`集約へ進む。Macのno-report終了0は測定完全性だけを意味する。集約は最初に両producerと既存5非coverage jobの全successを要求し、同run/attemptの全測定・全rawと公式JSONを厳密に照合する。失敗・skip・cancelや部分rerunの旧attemptを受理しない。実行code TはworkflowのGit checkout、測定source Sは明示したPR head H/push commit Mとし、artifactからcodeを実行しない。
+3. Draft PRでreviewを実施し、指摘の修正・各threadへのreply/resolveを行い、最終head Hのcloud reviewを2回回収する。未対応P0/P1がないことを確認してReadyへ昇格し、required checks成功後にmergeする。
+4. merge commit Mのfresh push CIを別に完了させる。releaseはそのCI全体成功とHのreview・parents/tree対応を照合し、既存Actionsから全5 crateを従来順序で公開する。PR Hの測定をMへ付け替えない。Macのrelease/preflightは同じ厳密consumerで3 artifactsを検証し、Dockerを必要とするlocal fresh測定へfallbackしない。
+5. 公開registryのsource/package/lock/binaryを照合し、同公開版consumer・app・対話Storybook・実IMEの残受入を回収する。その後、既存方針に沿ってbranch/stash/worktree等を整理し、完了証跡を残す。
+
 ## KCU 0.2.2の公開後受入状況（2026-10-29）
 
 KCU 0.2.2は[GitHub Release](https://github.com/HiroyukiFuruno/katana-chat-ui/releases/tag/v0.2.2)として公開済み。公開元tag `e96f38b85b1eeaf516ddf08e5e2ca0a4516b4902` はmerge commit `6254232901b8a8aefee2f7f710bc59c41a9843b4`を指す。PR #16は2回のreview、required CI success後にmergeされ、merge後のmaster CIも6 job successだった。Release run [40750678393](https://github.com/HiroyukiFuruno/katana-chat-ui/actions/runs/40750678393)は公開とworkflow cleanupまでsuccessで終端した。証跡は`tmp/verification/all-open-issues-20261029/release022/`にある。
@@ -50,11 +64,11 @@ Release workflow は最初に release source admission を実行する。通常�
 
 `workflow_dispatch` は部分公開からの復旧専用で、`refs/tags/vX.Y.Z` を ref に指定しなければ失敗する。入力版（省略時は `Cargo.toml`）と tag 名・manifest の版を一致させ、tag が checkout 済み HEAD を指すことを公開前に検査する。任意 branch、存在しない tag、別 commit の tag、版番号不一致は検査を開始せず失敗する。
 
-`release-preflight` は `release/v...` ブランチの取り込み依頼（Pull Request）で、同じ merge commit を macOS と Linux/aarch64 の job に固定して検査する。macOS job は `just release-check-macos`、Linux/aarch64 job は `just release-verify-native-linux-aarch64` を実行し、集約 job は両方の成功を必須にする。ローカルの `just release-check` は両 platform gate と未公開検査を引き続き実行する。
+共通chain採用後の`release-preflight`は、`release/v...`ブランチの明示したPR head HをmacOSとLinux/aarch64のjobへ固定して検査する。GitHub既定のsynthetic mergeをHとして扱わない。macOS job は `just release-check-macos`、Linux/aarch64 job は `just release-verify-native-linux-aarch64` を実行し、集約 job は両方の成功を必須にする。ローカルの `just release-check` は両 platform gate と未公開検査を引き続き実行する。
 内容は次の通り。
 
 - 整形確認（format）、静的検査（lint）、単体テスト（unit test）、抽象構文木検査（AST lint）
-- カバレッジ（coverage）。現状の下限は行カバレッジ（line coverage）77%
+- カバレッジ（coverage）。workspace / all-features の行カバレッジ100%、未到達行0を必須とする。`COVERAGE_MIN_LINES` に100未満を指定しても検査を通せない。
 - `Cargo.toml` の版番号（version）とブランチ版番号（branch version）の一致
 - 作業領域（workspace）内部依存の版番号（version）一致
 - 対象版番号（version）が crates.io に未公開であること

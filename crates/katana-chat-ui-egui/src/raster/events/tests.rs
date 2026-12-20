@@ -1,5 +1,7 @@
-use super::{Input, Key, composition, keyboard};
+use super::{Input, Key, keyboard};
+pub(super) use super::{char_byte_offset, composition, key_input};
 use eframe::egui;
+use katana_chat_ui::kuc::ChatUiRuntimeCompositionPhase as Phase;
 
 fn enter(command: bool, pressed: bool, repeat: bool) -> egui::Event {
     egui::Event::Key {
@@ -15,80 +17,56 @@ fn enter(command: bool, pressed: bool, repeat: bool) -> egui::Event {
     }
 }
 
-#[test]
-fn command_enter_repeat_cannot_dispatch_a_second_submission() {
-    assert_eq!(
-        keyboard(enter(true, true, false)),
-        Some(Input::Key(Key::Enter {
-            shift: false,
-            command: true
-        }))
-    );
-    assert_eq!(keyboard(enter(true, true, true)), None);
-    assert_eq!(keyboard(enter(true, false, false)), None);
-    assert_eq!(
-        keyboard(enter(false, true, true)),
-        Some(Input::Key(Key::Enter {
-            shift: false,
-            command: false
-        }))
-    );
+#[path = "tests/collect.rs"]
+mod collect_tests;
+#[path = "tests/input_cases.rs"]
+mod input_cases;
+#[path = "tests/legacy_ime.rs"]
+mod legacy_ime;
+#[path = "tests/pointer_cases.rs"]
+mod pointer_cases;
+
+fn pointer_event(pos: egui::Pos2, button: egui::PointerButton, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers: egui::Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+    }
 }
 
-#[test]
-fn empty_preedit_cancels_composition() {
+fn assert_response_pointer(response: &egui::Response) {
+    let position = response.rect.min + egui::vec2(3.0, 4.0);
     assert_eq!(
-        composition(egui::ImeEvent::Preedit {
-            text: String::new(),
-            active_range_chars: None,
-        }),
-        Some(Input::ImeCancel)
-    );
-}
-
-#[test]
-fn active_range_preserves_the_japanese_ime_caret() {
-    assert_eq!(
-        composition(egui::ImeEvent::Preedit {
-            text: "日本語😀".to_string(),
-            active_range_chars: Some(1..2),
-        }),
-        Some(Input::ImeComposition {
-            phase: super::Phase::Update,
-            preedit: "日本語😀".to_string(),
-            caret: "日本".len(),
+        super::pointer(
+            &pointer_event(position, egui::PointerButton::Primary, true),
+            response
+        ),
+        Some(Input::PointerPress {
+            x: 3.0,
+            y: 4.0,
+            extend_selection: true
         })
     );
-}
-
-#[test]
-fn active_range_preserves_the_emoji_ime_caret() {
     assert_eq!(
-        composition(egui::ImeEvent::Preedit {
-            text: "a😀b".to_string(),
-            active_range_chars: Some(1..2),
-        }),
-        Some(Input::ImeComposition {
-            phase: super::Phase::Update,
-            preedit: "a😀b".to_string(),
-            caret: "a😀".len(),
-        })
+        super::pointer(
+            &pointer_event(position, egui::PointerButton::Primary, false),
+            response
+        ),
+        Some(Input::PointerRelease)
     );
-}
-
-#[test]
-fn ime_commit_preserves_japanese_text() {
     assert_eq!(
-        composition(egui::ImeEvent::Commit("日本語".to_string())),
-        Some(Input::ImeCommit("日本語".to_string()))
+        super::pointer(
+            &pointer_event(position, egui::PointerButton::Secondary, true),
+            response
+        ),
+        None
     );
-}
-
-#[test]
-fn clipboard_os_event_payload_is_preserved() {
     assert_eq!(
-        keyboard(egui::Event::Paste("本文\n続き".to_string())),
-        Some(Input::ClipboardPaste("本文\n続き".to_string()))
+        super::pointer(&egui::Event::PointerMoved(position), response),
+        None
     );
-    assert_eq!(keyboard(egui::Event::Cut), Some(Input::ClipboardCut));
 }

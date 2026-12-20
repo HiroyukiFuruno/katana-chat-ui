@@ -3,16 +3,11 @@ use crate::{
     ChatUiActionButtonSurface, ChatUiChromeSurface, ChatUiHistoryPanelSurface,
     ChatUiVendorBarSurface,
 };
-use katana_ui_core::render_model::{
-    UiCommonProps, UiDimension, UiDisplay, UiIconProps, UiLayoutAxis, UiNode, UiNodeKind, UiVariant,
-};
+use katana_ui_core::render_model::{UiDimension, UiIconProps, UiNode, UiNodeKind, UiVariant};
 
-const HEADER_GAP: u16 = 8;
-const HEADER_GAP_COUNT: u16 = 3;
-const HEADER_ACTION_COUNT: u16 = 2;
-const HEADER_ACTION_WIDTH: u16 = 32;
-const HEADER_ACTION_HEIGHT: u16 = 28;
-const MAX_TITLE_WIDTH: u16 = 240;
+mod layout;
+
+pub(super) const HEADER_ACTION_SIZE: u16 = 44;
 const HISTORY_ROW_CHILDREN: usize = 3;
 
 pub(super) fn chrome(
@@ -21,48 +16,30 @@ pub(super) fn chrome(
     open_dropdown: Option<&str>,
     available_width: u16,
 ) -> Result<UiNode, ChatUiActionError> {
-    Ok(node::container(UiNodeKind::Row, "", "chat.chrome")
-        .common(
-            UiCommonProps::default()
-                .display(UiDisplay::Flex)
-                .layout_axis(UiLayoutAxis::Horizontal)
-                .gap(UiDimension::px(HEADER_GAP)),
-        )
-        .child(super::vendor::selector(vendor, open_dropdown)?)
-        .child(title(surface, available_width))
-        .child(header_action(
-            &surface.new_chat,
-            "chat.chrome.new-chat",
-            ChatUiAction::NewChat,
-        )?)
-        .child(header_action(
-            &surface.history,
-            "chat.chrome.history",
-            ChatUiAction::ToggleHistory,
-        )?))
+    layout::header(surface, vendor, open_dropdown, available_width)
 }
 
-fn title(surface: &ChatUiChromeSurface, available_width: u16) -> UiNode {
-    let reserved = super::vendor::CONTROL_WIDTH
-        + HEADER_ACTION_COUNT * HEADER_ACTION_WIDTH
-        + HEADER_GAP_COUNT * HEADER_GAP;
-    let width = available_width
-        .saturating_sub(reserved)
-        .min(MAX_TITLE_WIDTH);
-    node::text(&surface.title, "chat.chrome.title", "chat-title")
-        .common(UiCommonProps::default().width(UiDimension::px(width)))
+fn title(surface: &ChatUiChromeSurface, width: u16) -> UiNode {
+    let title = node::text(&surface.title, "chat.chrome.title", "chat-title")
+        .width(UiDimension::px(width.max(1)));
+    let mut text = title.props().text.clone();
+    for span in &mut text.spans {
+        span.style.bold = true;
+    }
+    title.text(text)
 }
 
 fn header_action(
     surface: &ChatUiActionButtonSurface,
     node_id: &str,
     action: ChatUiAction,
+    width: u16,
 ) -> Result<UiNode, ChatUiActionError> {
     node::action(UiNodeKind::IconTextButton, &surface.label, node_id, &action).map(|node| {
         node.icon(UiIconProps::new(&surface.icon.svg).role(format!("surface.{node_id}")))
             .variant(UiVariant::Icon)
-            .width(UiDimension::px(HEADER_ACTION_WIDTH))
-            .height(UiDimension::px(HEADER_ACTION_HEIGHT))
+            .width(UiDimension::px(width))
+            .height(UiDimension::px(HEADER_ACTION_SIZE))
             .disabled(!surface.enabled)
     })
 }

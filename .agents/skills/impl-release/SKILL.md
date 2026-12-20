@@ -59,12 +59,11 @@ git push -u origin release/vX.Y.Z
 `release/vX.Y.Z` から `master` へ取り込み依頼（Pull Request）を作成します。
 
 ```bash
-pr_url="$(gh pr create --base master --head release/vX.Y.Z --title "Prepare vX.Y.Z release" --body-file <pr-body-file>)"
-gh pr comment "${pr_url}" --body '@codex review'
+pr_url="$(rtk proxy gh pr create --draft --base master --head release/vX.Y.Z --title "Prepare vX.Y.Z release" --body-file "$body_file")"
+rtk proxy gh pr comment "${pr_url}" --body '@codex review'
 ```
 
-PR 作成後は必ず `@codex review` をコメントします。
-レビュー（review）はローカルの自己レビューではなく cloud review を正とし、指摘は GitHub 上の review comment から取得して対応します。
+Draft のまま自己レビューも行い、GitHub のコメント、レビュー、全スレッドを取得します。指摘は修正・検証・push 後に各スレッドへ返信して解決します。
 
 ## Phase 5: PR gate
 
@@ -76,7 +75,7 @@ cloud review は最低2回実施します。
 2回目以降で指摘が出た場合は対応し、指摘対応後にさらに1回 `@codex review` を投稿します。
 完了条件は「最低2回実施」かつ「最後の cloud review で未対応の指摘がないこと」です。
 
-次を確認します。
+最新 HEAD で未対応指摘と P0/P1 がゼロであることを再確認してから Ready にし、同じ HEAD で次を確認します。
 
 - `lint`
 - `ast-lint`
@@ -94,11 +93,10 @@ cloud review の指摘がある場合は修正し、通常の commit / push で�
 
 ## Phase 6: merge と自動リリース
 
-すべての gate が通ったらユーザーに merge 承認を求めます。
-承認後だけ merge します。
+すべての gate が通り、ユーザーが merge を承認している場合に限り実行します。
 
 ```bash
-gh pr merge --merge --delete-branch "${pr_url}"
+rtk proxy gh pr merge --merge "${pr_url}"
 ```
 
 merge 後、Release workflow と crates.io 公開結果を確認します。

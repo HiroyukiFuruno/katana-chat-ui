@@ -1,0 +1,17 @@
+name: Native UI matrix
+description: Run and publish the native UI matrix evidence
+runs:
+  using: composite
+  steps:
+    - uses: taiki-e/install-action@just
+    - shell: bash
+      run: just harness-native-linux-matrix-check
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: native-ui-matrix-linux-aarch64
+        path: |
+          target/native-harness-screenshots
+          tmp/verification/docker-cache-tests
+          tmp/verification/container-tls-*
+        if-no-files-found: error

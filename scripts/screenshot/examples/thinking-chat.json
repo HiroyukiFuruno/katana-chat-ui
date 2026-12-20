@@ -12,5 +12,6 @@
     "kind": "thinking"
   },
   "output_name": "thinking-chat.png",
-  "baseline_sha256": "3b03e9b7f9e40505d719ab3920b83ed665eb24b8bb3d7fbf9fb578233b4d9fdf"
+  "baseline_sha256_macos26_arm64": "8d19d4c0a9a44055f3368466b71201c698ea6ba7795a87127720b09edc980baa",
+  "baseline_sha256": "81c32c6e8a771062f1a7d248db64e0aedc0056c1010fd61d616e399f52f8f4bf"
 }

@@ -12,7 +12,7 @@ description = "Provider-neutral LLM request types, ACP v1 stdio transport, and a
 path = "src/lib.rs"
 
 [dependencies]
-agent-client-protocol = { version = "3.6.0", default-features = false, features = ["process"] }
+agent-client-protocol = { version = "5.9.0", default-features = false, features = ["process"] }
 base64 = "0.23"
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -21,3 +21,6 @@ tracing = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 reqwest = { version = "0.13", features = ["json"] }
+
+[dev-dependencies]
+agent-client-protocol = { version = "5.9.0", default-features = false, features = ["unstable_protocol_v2"] }

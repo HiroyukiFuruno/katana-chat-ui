@@ -12,5 +12,6 @@
     "kind": "empty"
   },
   "output_name": "empty-chat.png",
-  "baseline_sha256": "c4866bcd482ff870b63a01ce9b79c620a06d7df13b7d4dffeb136bce76d4b74e"
+  "baseline_sha256_macos26_arm64": "2eca7ecff900f398577b2a6abd5bc7865f95ce46f4e47c0c52a9d2ea39d6c302",
+  "baseline_sha256": "31e49127f1f4577853107ce8fba6b30d7d485531ff5ff3ce13dea430e33fa661"
 }

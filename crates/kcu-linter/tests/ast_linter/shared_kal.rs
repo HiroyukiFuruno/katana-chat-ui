@@ -8,7 +8,7 @@ fn workspace_linter(root: &Path) -> Result<KatanaAstLint, String> {
     if config.source_roots.is_empty() {
         config.source_roots.push(root.to_path_buf());
     }
-    /* WHY: Cargo はテストをメンバーのディレクトリで実行するため、KAL 0.5.4 に相対入力を渡さない。 */
+    /* WHY: Cargo はテストをメンバーのディレクトリで実行するため、KAL に相対入力を渡さない。 */
     for input in config
         .source_roots
         .iter_mut()

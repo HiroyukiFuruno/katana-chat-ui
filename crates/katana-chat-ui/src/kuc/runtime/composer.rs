@@ -2,7 +2,7 @@ mod frame;
 mod pixels;
 mod text;
 
-pub(super) use frame::frame;
+pub(super) use frame::{frame, visible_bounds};
 
 use crate::ChatUiSurface;
 use katana_ui_core::atom::{TextArea, TextAreaNewlineKey, TextAreaSubmitKey};

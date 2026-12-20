@@ -2,13 +2,14 @@
 name = "manual-host-egui"
 version = "0.0.0"
 edition = "2024"
+rust-version = "1.96.0"
 publish = false
 default-run = "manual-host-egui"
 
 [workspace]
 
 [dependencies]
-eframe = "0.37.0"
+eframe = "0.38.1"
 katana-chat-ui = { path = "../../crates/katana-chat-ui" }
 katana-chat-ui-egui = { path = "../../crates/katana-chat-ui-egui" }
 kcu-host-support = { path = "../host-support" }

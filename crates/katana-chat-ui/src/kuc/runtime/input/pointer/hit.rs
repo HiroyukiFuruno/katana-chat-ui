@@ -11,8 +11,11 @@ pub(super) fn action(frame: &ChatUiRuntimeFrame, x: f32, y: f32) -> Option<&UiTr
 }
 
 pub(super) fn enabled(frame: &ChatUiRuntimeFrame, hit: &UiTreeHostActionHit) -> bool {
-    hit.action.enabled
-        && node_enabled(frame.tree.root(), hit.action.target.as_str(), false).unwrap_or(false)
+    hit.action.enabled && target_enabled(frame, hit.action.target.as_str())
+}
+
+pub(super) fn target_enabled(frame: &ChatUiRuntimeFrame, target: &str) -> bool {
+    node_enabled(frame.tree.root(), target, false).unwrap_or(false)
 }
 
 pub(super) fn permission<'a>(

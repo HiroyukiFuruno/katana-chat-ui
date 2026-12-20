@@ -1,6 +1,6 @@
 ---
-name: create_pull_request
-description: katana-chat-ui の Pull Request を作成するスキル。base branch を確認し、自己レビューと検証結果を PR に反映する。
+name: kcu-create-pull-request
+description: katana-chat-ui の Draft PR を作成し、自己レビューと検証結果を記載してレビュー対応を進める。
 ---
 
 # Create Pull Request
@@ -55,8 +55,11 @@ test -f .github/PULL_REQUEST_TEMPLATE.md
 4. `--base` と `--head` を必ず指定する。
 
 ```bash
-gh pr create --base "<base-branch>" --head "<current-branch>" --title "<title>" --body-file "<body-file>"
+rtk proxy gh pr create --draft --base "$base" --head "$head" --title "$title" --body-file "$body_file"
 ```
+
+5. Draft のまま `@codex review` と自己レビューを実施し、全指摘を取得する。修正・検証・push 後に各スレッドへ返信して解決する。
+6. 最新 HEAD で未対応指摘と P0/P1 がゼロであることを再確認してから Ready にし、必須チェックの成功を確認する。リリースでは `impl-release` が定める再レビューも完了してから Ready にする。
 
 ## 禁止
 

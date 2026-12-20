@@ -20,7 +20,7 @@ pub(super) fn pointer_press(
     window: &mut Window,
     cx: &mut Context<GpuiKucView>,
 ) {
-    window.focus(&view.focus_handle);
+    window.focus(&view.focus_handle, cx);
     let Some(position) = view.local_point(event.position) else {
         return;
     };

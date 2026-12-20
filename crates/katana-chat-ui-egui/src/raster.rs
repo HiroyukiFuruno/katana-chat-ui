@@ -5,8 +5,8 @@ use crate::EguiChatController;
 use eframe::egui;
 use katana_chat_ui::ChatUiSurface;
 use katana_chat_ui::kuc::{
-    ChatUiRuntime, ChatUiRuntimeClipboard, ChatUiRuntimeEffect, ChatUiRuntimeFrame,
-    ChatUiRuntimeViewport,
+    ChatUiRuntime, ChatUiRuntimeClipboard, ChatUiRuntimeEffect, ChatUiRuntimeError,
+    ChatUiRuntimeFrame, ChatUiRuntimeViewport,
 };
 use std::{
     env,
@@ -20,6 +20,10 @@ pub struct EguiKucView {
     ime_trace_seq: u64,
 }
 
+fn runtime_error(error: ChatUiRuntimeError) -> String {
+    error.to_string()
+}
+
 impl EguiKucView {
     pub fn render(
         &mut self,
@@ -29,7 +33,7 @@ impl EguiKucView {
     ) -> Result<(), String> {
         let mut runtime = match self.runtime.take() {
             Some(runtime) => runtime,
-            None => ChatUiRuntime::light(surface).map_err(|error| error.to_string())?,
+            None => ChatUiRuntime::light(surface).map_err(runtime_error)?,
         };
         let result = self.render_runtime(ui, surface, controller, &mut runtime);
         self.runtime = Some(runtime);
@@ -108,18 +112,12 @@ fn process_input(
 ) -> Result<ChatUiRuntimeFrame, String> {
     let mut current = surface.clone();
     current.composer.text = controller.composer_text_mut().clone();
-    let mut frame = runtime
-        .render(&current, viewport)
-        .map_err(|error| error.to_string())?;
+    let mut frame = runtime.render(&current, viewport).map_err(runtime_error)?;
     for input in events::collect(ui, response) {
-        let effects = runtime
-            .dispatch(&frame, input)
-            .map_err(|error| error.to_string())?;
+        let effects = runtime.dispatch(&frame, input).map_err(runtime_error)?;
         apply_effects(ui, response, controller, effects)?;
         current.composer.text = controller.composer_text_mut().clone();
-        frame = runtime
-            .render(&current, viewport)
-            .map_err(|error| error.to_string())?;
+        frame = runtime.render(&current, viewport).map_err(runtime_error)?;
     }
     Ok(frame)
 }
@@ -157,17 +155,17 @@ mod ime_trace_tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     #[test]
-    fn formats_typed_state_record() -> Result<(), &'static str> {
+    fn formats_typed_state_record() {
         let record = ime_state_record(
             "egui-kuc-runtime-frame",
             7,
             UNIX_EPOCH + Duration::from_secs_f64(12.5),
             true,
-        )?;
-        assert!(record.contains("\"seq\":7"));
-        assert!(record.contains("\"observed_at\":12.500000"));
-        assert!(record.ends_with("\"marked\":true}"));
-        Ok(())
+        );
+        assert_eq!(
+            record,
+            Ok(r#"KCU_IME_STATE {"kind":"ime-state","source":"egui-kuc-runtime-frame","seq":7,"observed_at":12.500000,"marked":true}"#.to_string())
+        );
     }
 
     #[test]

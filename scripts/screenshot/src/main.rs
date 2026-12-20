@@ -1,3 +1,4 @@
+mod baseline;
 mod executor_harness;
 mod fixture;
 mod hash;

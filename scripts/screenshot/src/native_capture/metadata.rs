@@ -73,7 +73,7 @@ impl HostMetadata {
     pub(super) fn build(self, root: &Path) -> Result<()> {
         let status = Command::new("cargo")
             .current_dir(root)
-            .args(["build", "--manifest-path"])
+            .args(["build", "--release", "--manifest-path"])
             .arg(root.join(self.manifest_path))
             .arg("--locked")
             .env("CARGO_TARGET_DIR", self.target_dir(root))
@@ -118,6 +118,6 @@ impl HostMetadata {
     }
 
     fn binary_path(self, root: &Path) -> PathBuf {
-        self.target_dir(root).join("debug").join(self.binary_name)
+        self.target_dir(root).join("release").join(self.binary_name)
     }
 }
