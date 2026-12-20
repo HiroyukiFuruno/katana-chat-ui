@@ -21,15 +21,15 @@ class CoverageUploadTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 confirmed_at(dict(self.record, **change), self.env)
 
-    @patch('scripts.coverage.confirm_upload.subprocess.check_output')
-    @patch('scripts.coverage.confirm_upload.time.sleep')
-    @patch('scripts.coverage.confirm_upload.time.time')
-    def test_upload_waits_only_for_confirmed_timestamp(self, clock, sleep, fetch):
-        fetch.return_value = json.dumps(self.record)
-        stored = confirmed_at(self.record, self.env)
-        clock.side_effect = [stored - 1, stored, stored + 1, stored - 60]
-        confirm(self.env)
-        confirm(self.env)
-        sleep.assert_called_once_with(1)
-        with self.assertRaisesRegex(ValueError, 'deadline'):
+    def test_upload_waits_only_for_confirmed_timestamp(self):
+        with (patch('scripts.coverage.confirm_upload.subprocess.check_output') as fetch,
+              patch('scripts.coverage.confirm_upload.time.sleep') as sleep,
+              patch('scripts.coverage.confirm_upload.time.time') as clock):
+            fetch.return_value = json.dumps(self.record)
+            stored = confirmed_at(self.record, self.env)
+            clock.side_effect = [stored - 1, stored, stored + 1, stored - 60]
             confirm(self.env)
+            confirm(self.env)
+            sleep.assert_called_once_with(1)
+            with self.assertRaisesRegex(ValueError, 'deadline'):
+                confirm(self.env)

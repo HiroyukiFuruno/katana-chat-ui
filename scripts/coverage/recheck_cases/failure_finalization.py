@@ -5,9 +5,8 @@ from ._recheck_test_support import (
 
 
 class FailureFinalizationTests(AdmissionTestSupport):
-    @mock.patch.dict('os.environ', GITHUB_ACTIONS='false')
     def test_code_authority_is_verified_when_image_build_fails_before_docker_stages(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with mock.patch.dict('os.environ', GITHUB_ACTIONS='false'), tempfile.TemporaryDirectory() as directory:
             authority = mock.MagicMock()
             with mock.patch.object(ADMISSION, 'CodeAuthority', return_value=authority) as code_authority:
                 with mock.patch.object(ADMISSION, 'build_image', side_effect=RuntimeError('unit image refusal')):
