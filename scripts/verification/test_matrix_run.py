@@ -13,6 +13,19 @@ IMAGE = 'sha256:' + '1'*64
 
 
 class MatrixRunTests(unittest.TestCase):
+    def test_runner_owns_each_fresh_case_and_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            matrix.prepare_image_directories(root)
+            cases = list(root.glob('*/*'))
+            self.assertEqual(len(cases), 15)
+            self.assertTrue(all(case.is_dir() and case.owner() == root.owner() for case in cases))
+            with self.assertRaises(FileExistsError):
+                matrix.prepare_image_directories(root)
+            with patch.object(matrix.sys, 'platform', 'linux'):
+                argv = matrix.export_argv(root, IMAGE, {'cohort': '1', 'target_volume': 'test'}, 'matrix', False)
+            self.assertEqual(argv[argv.index('--user') + 1], f'{matrix.os.getuid()}:{matrix.os.getgid()}')
+
     def exercise(self, matrix_exit=0, export_exit=0, image_exit=0,
                  after_error=False, changed=False, signal=False):
         temporary = tempfile.TemporaryDirectory()

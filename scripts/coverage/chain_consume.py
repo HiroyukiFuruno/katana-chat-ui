@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 from common import require,snapshot,source_modes,head,checked_json,artifact
 from chain_context import PREFIX,WORKFLOW,exact_sha,completed_job
@@ -33,10 +34,31 @@ def pages(client,endpoint,key):
     require(len({row['id'] for row in rows})==len(rows),'duplicate primary records');return rows
 
 
+def source_event(mode):
+    ref=os.environ.get('GITHUB_REF','')
+    return 'push' if mode=='release' or ref in {'refs/heads/main','refs/heads/master'} or ref.startswith('refs/tags/') else 'pull_request'
+
+
+def wait_for_ci(client,source_head,mode):
+    # 公開検査はCIと同時に起動する。成果物を探す前に同じコミットの最新実行を待つ。
+    event=source_event(mode)
+    deadline=time.monotonic()+90*60
+    while True:
+        rows=client.workflow_runs(source_head,event,1)['workflow_runs']
+        matches=[row for row in rows if row['event']==event and row['path']==WORKFLOW and row['head_sha']==source_head]
+        if matches:
+            latest=max(matches,key=lambda row:row['run_number'])
+            if latest['status']=='completed':
+                require(latest['conclusion']=='success','latest source CI did not pass')
+                return latest['id'],latest['run_attempt']
+        require(time.monotonic()<deadline,'timed out waiting for source CI')
+        time.sleep(30)
+
+
 def choose_run(client,source_head,mode):
     require(mode in {'release','preflight'},'unknown external consumer mode')
     repo=client.get(PREFIX);require(repo['full_name']==PREFIX.removeprefix('/repos/') and repo['fork'] is False,'consumer repository differs')
-    event='push' if mode=='release' or os.environ.get('GITHUB_REF') in {'refs/heads/main','refs/heads/master'} or os.environ.get('GITHUB_REF','').startswith('refs/tags/') else 'pull_request'
+    event=source_event(mode)
     rows=[];total=None
     for page in range(1,101):
         value=client.workflow_runs(source_head,event,page);count=value['total_count']
@@ -103,7 +125,11 @@ def verify_result(restored,context,source,code_root,output):
 
 def consume(client,source,code_root,mode,output):
     require(os.environ.get('GITHUB_ACTIONS')=='true','external consumer requires Actions; no local fallback')
-    source=Path(source);candidate=head(source);run,repo=choose_run(client,candidate,mode)
+    source=Path(source);candidate=head(source)
+    completed=wait_for_ci(client,candidate,mode)
+    run,repo=choose_run(client,candidate,mode)
+    require((run['id'],run['run_attempt'])==completed and run['status']=='completed'
+            and run['conclusion']=='success','source CI changed after completion')
     hashes=snapshot(source);modes=source_modes(source,hashes)
     source_git=GitAuthority(source,candidate);source_binding=source_git.bind(hashes,modes)
     code_git=GitAuthority(code_root,head(code_root))

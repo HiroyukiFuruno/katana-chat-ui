@@ -13,6 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT/'scripts/coverage'), str(ROOT/'scripts/cover
 from common import snapshot
 from native_stages import execution_paths
 from scripts.coverage.native.volumes import owned_volumes
+from scripts.screenshot.linux.matrix import HOSTS, SCENARIOS
 from scripts.verification.durable import persist_tree
 from scripts.verification.matrix_export import verify_saved
 from scripts.verification.plans import capacity
@@ -35,6 +36,7 @@ def export_argv(output, image, paths, mode, partial):
             '--mount', 'type=bind,src='+str(ROOT)+',dst=/workspace,readonly',
             '--mount', 'type=bind,src='+str(output)+',dst=/artifacts',
             '--mount', 'type=volume,src='+paths['target_volume']+',dst=/target,readonly',
+            *(['--user', f'{os.getuid()}:{os.getgid()}'] if sys.platform == 'linux' else []),
             image, 'python3', '-B', '/workspace/scripts/verification/matrix_export.py',
             '--target', '/target', '--output', destination, '--mode', mode,
             *(['--partial'] if partial else [])]
@@ -52,6 +54,15 @@ def check_argv(output, image, paths, mode):
             '--env', 'CARGO_BUILD_JOBS=2', '--env', 'RUSTFLAGS=-D warnings',
             '--env', 'PYTHONDONTWRITEBYTECODE=1', image,
             'bash', 'scripts/screenshot/linux/run-checks.sh', mode]
+
+
+def prepare_image_directories(output):
+    # Linux の bind mount では、画像を削除するランナーが親ディレクトリを所有する必要がある。
+    for name in sorted(SCENARIOS):
+        scenario = output / name
+        scenario.mkdir()
+        for host in HOSTS:
+            (scenario / host).mkdir()
 
 
 def execute(mode, output):
@@ -103,6 +114,8 @@ def execute(mode, output):
             persist_tree(output, lifecycle/'matrix-artifacts-saved.json',
                          mutable=(lifecycle/'native-volume-result.json', lifecycle/'run.json'))
 
+        if mode == 'matrix':
+            prepare_image_directories(output)
         with owned_volumes(paths, lifecycle, recover):
             run('matrix', check_argv(output, image, paths, mode))
             recover(False)

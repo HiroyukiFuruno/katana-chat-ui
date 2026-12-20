@@ -10,7 +10,7 @@ import zipfile
 from common import sha256,artifact
 from artifacts import InvalidEvidence
 from safe_bundle import restore_bundle
-from chain_consume import verify_result,choose_run,release_relationship
+from chain_consume import wait_for_ci,verify_result,choose_run,release_relationship
 from unit_virtual_git import virtual_code_git
 from unit_v7_fixture import CODE_ROOT
 import test_common_aggregate as fixture_module
@@ -62,6 +62,21 @@ class OuterRunTests(unittest.TestCase):
         run.update(run_number=9,status='completed',conclusion='success',head_branch='master',event='push')
         run['path']='.github/workflows/ci.yml';self.run=run
         self.f.workflow_runs=lambda head,event,page:{'total_count':1,'workflow_runs':[deepcopy(self.run)]}
+
+    def test_wait_uses_latest_run_and_refuses_failed_attempt(self):
+        running=dict(self.run,id=999,run_number=10,run_attempt=2,status='in_progress',conclusion=None)
+        self.f.workflow_runs=lambda head,event,page:{'workflow_runs':[self.run,running]}
+        with patch('chain_consume.time.sleep',side_effect=lambda _:running.update(status='completed',conclusion='success')) as pause:
+            self.assertEqual(wait_for_ci(self.f,'b'*40,'release'),(999,2))
+            pause.assert_called_once()
+        running.update(conclusion='failure')
+        with self.assertRaises(InvalidEvidence):
+            wait_for_ci(self.f,'b'*40,'release')
+
+    def test_absent_ci_times_out_without_selecting_unrelated_run(self):
+        self.run.update(head_sha='c'*40)
+        with patch('chain_consume.time.monotonic',side_effect=[0,6000]),self.assertRaisesRegex(InvalidEvidence,'timed out'):
+            wait_for_ci(self.f,'b'*40,'release')
 
     def test_release_requires_whole_completed_success_CI_not_current_workflow(self):
         result,repo=choose_run(self.f,'b'*40,'release');self.assertEqual(result,self.run)
