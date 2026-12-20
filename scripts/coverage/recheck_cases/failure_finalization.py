@@ -5,6 +5,7 @@ from ._recheck_test_support import (
 
 
 class FailureFinalizationTests(AdmissionTestSupport):
+    @mock.patch.dict('os.environ', GITHUB_ACTIONS='false')
     def test_code_authority_is_verified_when_image_build_fails_before_docker_stages(self):
         with tempfile.TemporaryDirectory() as directory:
             authority = mock.MagicMock()

@@ -44,6 +44,21 @@ class SnapshotDeletionTests(unittest.TestCase):
         with self.assertRaises(InvalidEvidence):
             mac_binding('0' * 40, binding)
 
+    def test_shared_subtrees_retain_each_path_and_reject_changed_content(self):
+        from common_chain import bind_source
+        for name in ('alpha', 'beta'):
+            path = self.root / name / 'inner' / 'file.rs'
+            path.parent.mkdir(parents=True)
+            path.write_text('identical')
+        self.git('add', 'alpha', 'beta')
+        self.git('commit', '--quiet', '-m', 'shared subtree fixture')
+        hashes, _, _, _, binding = bind_source(self.root, True)
+        self.assertEqual(binding['paths'], len(hashes))
+        self.assertEqual(hashes['alpha/inner/file.rs'], hashes['beta/inner/file.rs'])
+        (self.root / 'beta/inner/file.rs').write_text('changed')
+        with self.assertRaises(InvalidEvidence):
+            bind_source(self.root, True)
+
     def test_unstaged_deletion_changes_source_set_and_matches_staged_deletion(self):
         before = snapshot(self.root)
         (self.root / 'sample.rs').unlink()

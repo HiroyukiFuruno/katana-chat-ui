@@ -83,17 +83,20 @@ class GitAuthority:
         tree_id=first[5:].decode();require(re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}',tree_id) and len(tree_id)==len(head),'candidate tree OID differs')
         pending=[('',tree_id)];result={};seen=set()
         while pending:
-            prefix,oid=pending.pop();require((prefix,oid) not in seen,'cyclic candidate tree');seen.add((prefix,oid))
-            raw=self.objects([oid],'tree')[oid];offset=0;names=set();width=len(oid)//2
-            while offset<len(raw):
-                space=raw.find(b' ',offset);nul=raw.find(b'\0',space+1)
-                require(space>=offset and nul>space and nul+1+width<=len(raw),'Git tree entry truncated')
-                mode=raw[offset:space].decode();name=raw[space+1:nul].decode();child=raw[nul+1:nul+1+width].hex()
-                require(name not in ('','.','..') and '/' not in name and '\\' not in name and name not in names,'Git tree path alias')
-                names.add(name);path=prefix+name;offset=nul+1+width
-                if mode=='40000':pending.append((path+'/',child));continue
-                require(mode in {'100644','100755'},'unsupported candidate Git mode')
-                if not path.startswith(('tmp/','.codex-attachments/')):result[path]={'mode':mode,'oid':child}
+            level,pending=pending,[]
+            trees=self.objects(list(dict.fromkeys(oid for _,oid in level)),'tree')
+            for prefix,oid in level:
+                require((prefix,oid) not in seen,'cyclic candidate tree');seen.add((prefix,oid))
+                raw=trees[oid];offset=0;names=set();width=len(oid)//2
+                while offset<len(raw):
+                    space=raw.find(b' ',offset);nul=raw.find(b'\0',space+1)
+                    require(space>=offset and nul>space and nul+1+width<=len(raw),'Git tree entry truncated')
+                    mode=raw[offset:space].decode();name=raw[space+1:nul].decode();child=raw[nul+1:nul+1+width].hex()
+                    require(name not in ('','.','..') and '/' not in name and '\\' not in name and name not in names,'Git tree path alias')
+                    names.add(name);path=prefix+name;offset=nul+1+width
+                    if mode=='40000':pending.append((path+'/',child));continue
+                    require(mode in {'100644','100755'},'unsupported candidate Git mode')
+                    if not path.startswith(('tmp/','.codex-attachments/')):result[path]={'mode':mode,'oid':child}
         return tree_id,result
 
     def bind(self,snapshot,modes):

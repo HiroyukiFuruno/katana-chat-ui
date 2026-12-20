@@ -30,7 +30,9 @@ def create_origin(code_root,source_root,source_record,context=None,*,io):
         authority=GitAuthority(code_root,context['workflow_sha']);tree_id,tree=authority.tree(context['workflow_sha'])
         for name,row in {**scripts,**entrypoints}.items():
             require(name in tree and tree[name]['mode']==row['mode'],'workflow code tree/mode differs')
-            body=authority.objects([tree[name]['oid']],'blob')[tree[name]['oid']]
+        blobs=authority.objects(list(dict.fromkeys(tree[name]['oid'] for name in {**scripts,**entrypoints})),'blob')
+        for name,row in {**scripts,**entrypoints}.items():
+            body=blobs[tree[name]['oid']]
             import hashlib
             require(hashlib.sha256(body).hexdigest()==row['sha256'],'workflow Git code bytes differ')
         authority.verify();kind='workflow-git';commit=context['workflow_sha']
