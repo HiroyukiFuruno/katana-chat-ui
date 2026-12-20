@@ -75,8 +75,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 -B .coverage-code/scripts/coverage/common_chain.py consume
-          --source "$GITHUB_WORKSPACE/.coverage-source" --mode release
+          python3 -B tmp/.coverage-code/scripts/coverage/common_chain.py consume
+          --source "$GITHUB_WORKSPACE/tmp/.coverage-source" --mode release
 
   verify-native-ime-macos:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_native_ime == true
@@ -152,6 +152,12 @@ jobs:
         with:
           ref: ${{ needs.release-admission.outputs.source_sha }}
           fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: tmp/recheck-code
+          fetch-depth: 0
+          persist-credentials: false
       - uses: taiki-e/install-action@just
       - name: Run native Linux release verification
         env:

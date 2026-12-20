@@ -10,7 +10,7 @@ recheck-admission-target-init: recheck-admission-settings
 recheck-admission-quality: recheck-admission-target-init fmt-check lint unit-test ast-lint build-cache-guard-check repository-maintenance-check
 
 recheck-admission: recheck-admission-target-init
-    {{RTK_CMD}}python3 -B scripts/maintenance/recheck_admission.py --source {{quote(REPO_ROOT)}}
+    if [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_JOB:-}" == *-native-linux-aarch64 ]]; then python3 -B tmp/recheck-code/scripts/maintenance/recheck_admission.py --source {{quote(REPO_ROOT)}}; else {{RTK_CMD}}python3 -B scripts/maintenance/recheck_admission.py --source {{quote(REPO_ROOT)}}; fi
 
 # macOSで採取した画像基準を含む検査を同じOSへまとめる。
 check-macos: recheck-admission-quality recheck-admission fmt-check lint unit-test ast-lint build-cache-guard-check repository-maintenance-check host-support-check manual-ui-check storybook-check host-e2e harness-screenshot-check release-source-check
@@ -85,7 +85,7 @@ coverage: recheck-admission-quality recheck-admission
             release-preflight-macos) mode=preflight ;;
             *) echo 'unknown CI coverage consumer' >&2; exit 1 ;;
         esac
-        python3 -B "$GITHUB_WORKSPACE/.coverage-code/scripts/coverage/common_chain.py" consume --source "$GITHUB_WORKSPACE/.coverage-source" --mode "$mode"
+        python3 -B "$GITHUB_WORKSPACE/tmp/.coverage-code/scripts/coverage/common_chain.py" consume --source "$GITHUB_WORKSPACE/tmp/.coverage-source" --mode "$mode"
     else
         arguments=()
         if [[ "${KCU_COVERAGE_REQUIRE_CLEAN_HEAD:-}" == "1" ]]; then arguments+=(--require-clean-head); fi

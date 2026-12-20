@@ -32,7 +32,10 @@ def source_record(out, hashes):
     return {'path': str(path), 'sha256': digest(path)}
 
 def bind_code_origin(source, out, source_seal):
-    origin = create_origin(ROOT, source, source_seal, io=IdentityIO())
+    context = None
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        context = {'workflow_sha': os.environ['GITHUB_WORKFLOW_SHA']}
+    origin = create_origin(ROOT, source, source_seal, context, io=IdentityIO())
     save(Path(out) / 'code-origin.json', origin)
     return origin
 

@@ -7,6 +7,22 @@ from ._recheck_test_support import (
 
 
 class IdentityCacheTests(AdmissionTestSupport):
+    def setUp(self):
+        super().setUp()
+        (ROOT / 'tmp/verification/recheck-admission').mkdir(parents=True, exist_ok=True)
+
+    def test_ci_origin_uses_workflow_sha_from_actions(self):
+        with mock.patch.dict(os.environ, GITHUB_ACTIONS='true', GITHUB_WORKFLOW_SHA='a' * 40):
+            with mock.patch.object(ADMISSION, 'create_origin', return_value={}) as origin:
+                with tempfile.TemporaryDirectory() as output:
+                    ADMISSION.bind_code_origin(ROOT, output, {'path': 'fixture'})
+            self.assertEqual(origin.call_args.args[3], {'workflow_sha': 'a' * 40})
+
+    def test_ci_origin_refuses_missing_workflow_sha(self):
+        with mock.patch.dict(os.environ, {'GITHUB_ACTIONS': 'true'}, clear=True):
+            with self.assertRaisesRegex(KeyError, 'GITHUB_WORKFLOW_SHA'):
+                ADMISSION.bind_code_origin(ROOT, ROOT, {})
+
     def test_source_mismatch_refuses_probe_before_callback(self):
         builds = [record(role) for role in RECHECK_ROLES]
         builds[1]['source_files'][next(iter(builds[1]['source_files']))] = 'b' * 64
@@ -86,6 +102,8 @@ class IdentityCacheTests(AdmissionTestSupport):
         with tempfile.TemporaryDirectory(dir=ROOT / 'tmp/verification/recheck-admission') as directory:
             output = Path(directory)
             seal = ADMISSION.source_record(output, ADMISSION.snapshot(ROOT))
-            origin = ADMISSION.bind_code_origin(ROOT, output, seal)
+            with mock.patch.dict(os.environ, GITHUB_ACTIONS='false'):
+                origin = ADMISSION.bind_code_origin(ROOT, output, seal)
+            self.assertEqual(origin['kind'], 'local-worktree')
             self.assertEqual(origin['source_snapshot'], seal)
             self.assertEqual(json.loads((output / 'code-origin.json').read_text())['code_root'], str(ROOT))
