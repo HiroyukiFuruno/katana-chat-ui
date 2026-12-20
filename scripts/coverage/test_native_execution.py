@@ -78,7 +78,11 @@ class NativeExecutionTests(unittest.TestCase):
     def test_focus_runtime_has_only_readonly_binary_and_explicit_empty_environment(self):
         argv=runtime_argv(IMAGE,self.root/'out',self.f.workspace,self.root/'snapshot','a'*64,'b'*64)
         mounts=[argv[i+1] for i,v in enumerate(argv) if v=='--mount']
-        self.assertEqual(len(mounts),3)
+        self.assertEqual(len(mounts),4)
+        self.assertEqual(mounts[1:3],[
+            f'type=bind,src={self.root}/out,dst=/artifacts',
+            f'type=bind,src={self.root}/out/native-profiles,dst=/published-profiles'])
+        self.assertIn('/artifacts/native-profiles:rw,noexec,nodev,nosuid,uid=10002,gid=10002,size=32m',argv)
         self.assertTrue(mounts[0].endswith('dst=/workspace,readonly'))
         self.assertTrue(mounts[-1].endswith('dst=/cov-target/aarch64-unknown-linux-gnu/release/examples,readonly'))
         self.assertFalse(any('dst=/cov-cargo' in v or v.endswith('dst=/cov-target') for v in mounts))

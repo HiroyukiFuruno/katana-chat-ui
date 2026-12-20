@@ -15,7 +15,15 @@ pub(super) fn fixture(mode: &str) -> TestResult<(AcpStdioTransportConfig, PathBu
     let trace = work.join("trace.jsonl");
     let trace_arg = trace.to_str().ok_or("non-UTF8 trace path")?;
     let config = AcpStdioTransportConfig::new("/usr/bin/python3", &work)
-        .args(["-c", include_str!("../stdio_fixture.py"), trace_arg, mode])
+        /* WHY: 標準ライブラリだけを使う相手側にホストの起動処理を読み込ませない。 */
+        .args([
+            "-I",
+            "-S",
+            "-c",
+            include_str!("../stdio_fixture.py"),
+            trace_arg,
+            mode,
+        ])
         .envs([("KCU_UNIT_FIXTURE_MARKER", "unit-only")]);
     Ok((config, trace))
 }

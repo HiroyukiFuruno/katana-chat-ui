@@ -67,6 +67,7 @@ repository-maintenance-check:
     {{RTK_CMD}}python3 -B scripts/test_dev_cargo.py
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/verification -t . -p 'test_*.py'
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/screenshot/linux -p 'test_*.py'
+    {{RTK_CMD}}env PYTHONPATH=scripts/coverage:scripts/coverage/matrix python3 -B -m unittest test_native_execution test_native_snapshot
     {{RTK_CMD}}python3 -B -m unittest scripts.maintenance.test_source_length scripts.coverage.test_snapshot_deletions
     {{RTK_CMD}}env PYTHONPATH=scripts/coverage:scripts/coverage/matrix python3 -B -m unittest scripts.hooks.test_issue_gate scripts.release.test_release_cleanup scripts.coverage.test_recheck_admission scripts.coverage.test_native_stage_code_root scripts.coverage.test_focus_manifest_producer scripts.coverage.test_transport_fetch
     {{RTK_CMD}}python3 -B -m unittest discover -s scripts/security -p 'test_*.py'

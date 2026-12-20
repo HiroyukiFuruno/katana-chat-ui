@@ -13,7 +13,7 @@ from unit_native_roles import IMAGE
 class IndependentSnapshotTests(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
-        self.workspace=Path(temporary.name);self.out=self.workspace/'artifacts';self.out.mkdir()
+        self.workspace=Path(temporary.name).resolve();self.out=self.workspace/'artifacts';self.out.mkdir()
         self.source=self.out/'native_focus_contract';self.source.write_bytes(b'UNIT instrumented binary')
         self.digest=hashlib.sha256(self.source.read_bytes()).hexdigest()
         self.target=self.workspace/'tmp/coverage-required/native-snapshots/123-1'
@@ -26,7 +26,8 @@ class IndependentSnapshotTests(unittest.TestCase):
         argv=stage_argv('focus',paths,IMAGE,str(self.workspace),'/UNIT/cargo',seal='a'*64,source_sha='b'*64)
         mounts=[argv[i+1] for i,v in enumerate(argv) if v=='--mount']
         writable=[v for v in mounts if not v.endswith(',readonly')]
-        self.assertEqual(writable,['type=bind,src='+str(self.out)+',dst=/artifacts'])
+        self.assertEqual(writable,[f'type=bind,src={self.out},dst=/artifacts',
+                                  f'type=bind,src={self.out}/native-profiles,dst=/published-profiles'])
         self.assertTrue(any('src='+str(saved.parent)+',' in value and value.endswith(',readonly') for value in mounts))
         self.assertFalse(saved.is_relative_to(self.out));self.assertEqual(saved.read_bytes(),self.source.read_bytes())
 
