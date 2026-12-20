@@ -1,0 +1,33 @@
+name: Publish and confirm coverage artifact
+description: Confirm the stored artifact before ending the upload step
+inputs:
+  name:
+    description: Run and attempt specific name
+    required: true
+  path:
+    description: Complete bundle directory
+    required: true
+outputs:
+  artifact-id:
+    description: Verified artifact ID
+    value: ${{ steps.store.outputs.artifact-id }}
+  artifact-digest:
+    description: Verified archive SHA256
+    value: ${{ steps.store.outputs.artifact-digest }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@v7
+      id: store
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+        include-hidden-files: true
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT_ID: ${{ steps.store.outputs.artifact-id }}
+        ARTIFACT_SHA: ${{ steps.store.outputs.artifact-digest }}
+        ARTIFACT_NAME: ${{ inputs.name }}
+      run: python3 -B scripts/coverage/confirm_upload.py

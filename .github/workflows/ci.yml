@@ -97,12 +97,10 @@ jobs:
       - &producer-upload
         name: Publish coverage producer bundle
         id: upload
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/coverage-upload
         with:
           name: ${{ github.job }}-${{ steps.measure.outputs.source_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: ${{ steps.measure.outputs.bundle_directory }}
-          if-no-files-found: error
-          include-hidden-files: true
   native:
     needs: mac-workspace-all-features
     runs-on: ubuntu-24.04-arm
@@ -164,12 +162,10 @@ jobs:
           --needs-json-file "$RUNNER_TEMP/coverage-needs.json"
       - name: Publish coverage aggregate bundle
         if: needs.validation-scope.outputs.scope == 'full'
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/coverage-upload
         with:
           name: coverage-${{ steps.measure.outputs.source_head }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: ${{ steps.measure.outputs.bundle_directory }}
-          if-no-files-found: error
-          include-hidden-files: true
   ui-harness:
     needs: validation-scope
     if: always()
