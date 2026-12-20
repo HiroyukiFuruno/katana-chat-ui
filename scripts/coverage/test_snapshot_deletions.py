@@ -32,6 +32,18 @@ class SnapshotDeletionTests(unittest.TestCase):
             env={key: value for key, value in os.environ.items() if not key.startswith('GIT_')},
         )
 
+    def test_mac_packet_preserves_verified_head_and_git_identity(self):
+        from common_chain import bind_source, mac_binding
+        _, _, base, _, binding = bind_source(self.root, True)
+        original = dict(binding)
+        packet = mac_binding(base, binding)
+        self.assertEqual(packet['base_head'], self.git('rev-parse', 'HEAD').stdout.decode().strip())
+        self.assertEqual(packet['candidate_head'], base)
+        self.assertEqual(packet, dict(original, base_head=base))
+        self.assertEqual(binding, original)
+        with self.assertRaises(InvalidEvidence):
+            mac_binding('0' * 40, binding)
+
     def test_unstaged_deletion_changes_source_set_and_matches_staged_deletion(self):
         before = snapshot(self.root)
         (self.root / 'sample.rs').unlink()

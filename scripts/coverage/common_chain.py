@@ -43,13 +43,21 @@ def bind_source(source,clean):
     return hashes,modes,base,authority,binding
 
 
+def mac_binding(base,binding):
+    if binding['candidate_head'] is None:
+        require(binding['base_head']==base,'Mac worktree HEAD differs')
+    else:
+        require(binding['candidate_head']==base,'Mac candidate HEAD differs')
+    return dict(binding,base_head=base)
+
+
 def mac(source,out,bundle,context=None):
     hashes,modes,base,authority,binding=bind_source(source,context is not None)
     code=CodeAuthority(ROOT,hashes,modes)
     record=measure(source,out);anchor=checked_json(record)
     origin=create_origin(ROOT,source,anchor['source_snapshot'],context,io=IdentityIO())
     save_json(out/'code-origin.json',origin)
-    _,_,result=package('mac',out,source,bundle,context,record,None,artifact(out/'code-origin.json'),binding,io=IdentityIO())
+    _,_,result=package('mac',out,source,bundle,context,record,None,artifact(out/'code-origin.json'),mac_binding(base,binding),io=IdentityIO())
     require(snapshot(source)==hashes and source_modes(source,hashes)==modes and head(source)==base,'Mac source changed during packaging');authority.verify();code.verify()
     require(create_origin(ROOT,source,anchor['source_snapshot'],context,io=IdentityIO())==origin,'Mac executing T changed during packaging')
     return record,result

@@ -1,4 +1,6 @@
 """Lifecycle success, nonzero exit, signal and evidence failures."""
+from contextlib import redirect_stderr
+import io
 import json
 import os
 from pathlib import Path
@@ -13,6 +15,28 @@ from .test_support import CheckoutCase
 
 
 class RunTests(CheckoutCase):
+    def test_actions_reports_failed_phase_without_interpreting_workflow_commands(self):
+        messages = io.StringIO()
+        with patch.dict(os.environ, GITHUB_ACTIONS='true'), redirect_stderr(messages):
+            code, _, _ = self.run_command(
+                'print("::warning::fixture"); print("##[error]fixture"); raise SystemExit(17)')
+        self.assertEqual(code, 17)
+        self.assertIn('fixture', messages.getvalue())
+        self.assertNotIn('::warning::', messages.getvalue())
+        self.assertNotIn('##[error]', messages.getvalue())
+
+    def test_actions_reports_capacity_failure_before_first_phase(self):
+        messages = io.StringIO()
+        with patch('scripts.verification.plans.shutil.disk_usage') as usage:
+            usage.return_value.free = 123
+            with self.assertRaisesRegex(OSError, '123 bytes available, 25.0 GiB required'):
+                capacity(self.root, '25')
+            with redirect_stderr(messages):
+                code = execute(self.root, [['just']], dict(os.environ, GITHUB_ACTIONS='true',
+                               CARGO_TARGET_DIR=str(self.root/'target'), KCU_VERIFY_FREE_FLOOR_GIB='25'))
+        self.assertEqual(code, 2)
+        self.assertIn('123 bytes available', messages.getvalue())
+
     def run_command(self, source):
         environment = dict(os.environ, KCU_VERIFY_FREE_FLOOR_GIB='0')
         environment.pop('CARGO_TARGET_DIR', None)

@@ -1,5 +1,5 @@
 use super::fixtures::{long_storybook_surface, long_wrapped_history_surface};
-use super::history_geometry::full_history_content_height;
+use super::history_geometry::{assert_history_child_inside_action, full_history_content_height};
 use super::pixel::{has_non_background_ink, history_scroll_rect};
 use super::scroll::scroll_history_to_end;
 use crate::kuc::runtime::tests::helpers::{find_node, hit};
@@ -9,9 +9,7 @@ use crate::kuc::{
 };
 use crate::{ChatUiAction, ChatUiHistorySessionSurface};
 
-#[test]
-fn narrow_history_rows_wrap_all_visible_fields_without_clipping()
--> Result<(), Box<dyn std::error::Error>> {
+fn single_wrapped_session() -> Result<crate::ChatUiSurface, Box<dyn std::error::Error>> {
     let mut surface = long_storybook_surface()?;
     surface.history_panel.visible = true;
     surface.history_panel.sessions = vec![ChatUiHistorySessionSurface {
@@ -24,8 +22,23 @@ fn narrow_history_rows_wrap_all_visible_fields_without_clipping()
         preview: "A deliberately long preview that must remain visible below the wrapped title and metadata"
             .to_string(),
     }];
+    Ok(surface)
+}
+
+#[test]
+fn narrow_history_rows_wrap_all_visible_fields_without_clipping()
+-> Result<(), Box<dyn std::error::Error>> {
+    let surface = single_wrapped_session()?;
     let viewport = ChatUiRuntimeViewport::new(320, 500, 1.0);
     let mut runtime = ChatUiRuntime::light(&surface)?;
+    let opened = runtime.render(&surface, viewport)?;
+    assert_wrapped_history_field(&runtime, &opened, "title")?;
+    assert_wrapped_history_field(&runtime, &opened, "meta")?;
+    let preview =
+        hit(&opened.node_hits, "chat.history.session.0.preview").ok_or("missing preview")?;
+    assert!(has_non_background_ink(&runtime, &opened, preview.rect));
+    assert_history_selection_covers_wrapped_row(&mut runtime, &opened, "long-history")?;
+    scroll_history_to_end(&mut runtime, &opened)?;
     let frame = runtime.render(&surface, viewport)?;
     let row =
         find_node(frame.tree.root(), "chat.history.session.0").ok_or("missing history row")?;
@@ -54,26 +67,6 @@ fn assert_history_selection_covers_wrapped_row(
         assert_history_child_inside_action(frame, action, 0, suffix)?;
     }
     dispatch_history_preview(runtime, frame, session_id)
-}
-
-fn assert_history_child_inside_action(
-    frame: &ChatUiRuntimeFrame,
-    action: &katana_ui_core::raster_host::UiTreeHostActionHit,
-    index: usize,
-    suffix: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let node_id = format!("chat.history.session.{index}.{suffix}");
-    let child = hit(&frame.node_hits, &node_id).ok_or("missing history child hit")?;
-    assert!(
-        child.rect.x >= action.rect.x
-            && child.rect.y >= action.rect.y
-            && child.rect.x + child.rect.width <= action.rect.x + action.rect.width
-            && child.rect.y + child.rect.height <= action.rect.y + action.rect.height,
-        "{node_id} exceeds action: child={:?} action={:?}",
-        child.rect,
-        action.rect
-    );
-    Ok(())
 }
 
 fn assert_wrapped_history_field(
@@ -105,16 +98,15 @@ fn wrapped_history_rows_keep_adjacent_bounds_and_last_preview_selectable()
     let mut runtime = ChatUiRuntime::light(&surface)?;
     let full_content_height = full_history_content_height(&mut runtime, &surface, viewport.width)?;
     let opened = runtime.render(&surface, viewport)?;
-    let action0 = history_action(&opened, 0)?;
-    let action1 = history_action(&opened, 1)?;
-    assert!(action0.rect.y + action0.rect.height <= action1.rect.y);
-    for index in [0, 1] {
-        let action = history_action(&opened, index)?;
+    let adjacent =
+        super::history_geometry::reveal_second_row(&mut runtime, &opened, &surface, viewport)?;
+    for (index, frame) in [(0, &opened), (1, &adjacent)] {
+        let action = history_action(frame, index)?;
         for suffix in ["title", "meta", "preview"] {
-            assert_history_child_inside_action(&opened, action, index, suffix)?;
+            assert_history_child_inside_action(frame, action, index, suffix)?;
         }
     }
-    scroll_history_to_end(&mut runtime, &opened)?;
+    scroll_history_to_end(&mut runtime, &adjacent)?;
     let scrolled = runtime.render(&surface, viewport)?;
     let history_scroll = find_node(scrolled.tree.root(), "chat.history.scroll")
         .ok_or("missing history scroll node")?;

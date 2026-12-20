@@ -15,6 +15,22 @@ from .resources import cleanup, exclusive, target_resource
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def report_failure(output, state):
+    for key in ('execution_error', 'cleanup_error'):
+        if key in state:
+            print(f'{key}: {state[key]}', file=sys.stderr)
+    if not state['phases']:
+        return
+    log = output / f"phase-{len(state['phases']) - 1}.log"
+    if not log.is_file() or log.is_symlink():
+        return
+    with log.open('rb') as stream:
+        stream.seek(max(0, os.fstat(stream.fileno()).st_size - 8192))
+        tail = stream.read(8192).decode(errors='replace')
+    for line in tail.splitlines()[-30:]:
+        print('verification | ' + line.replace('::', ': :').replace('##[', '# #['), file=sys.stderr)
+
+
 def execute(root, plan, environment):
     source = source_identity(root)
     run_id = str(time.time_ns()) + '-' + str(os.getpid())
@@ -76,6 +92,11 @@ def execute(root, plan, environment):
               file=sys.stderr)
         return code or 3
     print(str(output / 'run.json'), flush=True)
+    if code and environment.get('GITHUB_ACTIONS') == 'true':
+        try:
+            report_failure(output, state)
+        except OSError as error:
+            print(f'verification log unavailable: {error}', file=sys.stderr)
     return code
 
 

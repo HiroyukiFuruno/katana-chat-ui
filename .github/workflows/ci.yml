@@ -184,7 +184,7 @@ jobs:
       - *full-checkout
       - uses: ./.github/actions/rust-quality-setup
         if: needs.validation-scope.outputs.scope == 'full'
-      - run: just ci-ui
+      - uses: ./.github/actions/macos-ui-harness
         if: needs.validation-scope.outputs.scope == 'full'
   native-ui-matrix:
     needs: validation-scope

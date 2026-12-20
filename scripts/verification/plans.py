@@ -18,5 +18,5 @@ def capacity(root, value):
         raise ValueError('invalid verification free-space floor')
     free = shutil.disk_usage(root).free
     if free < floor * 1024 ** 3:
-        raise OSError('verification free-space floor not met before next phase')
+        raise OSError(f'verification free-space floor not met before next phase: {free} bytes available, {floor} GiB required')
     return {'free_bytes': free, 'floor_gib': floor}

@@ -45,7 +45,7 @@ headless-adapter-check:
 harness-screenshot-matrix-check: headless-adapter-check
     {{GUARDED_CARGO}} run -- {{CARGO}} clippy --manifest-path {{SCREENSHOT_MANIFEST}} --all-targets --locked -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo -D clippy::unimplemented -D clippy::dbg_macro -D clippy::panic -D clippy::wildcard_imports -D clippy::too_many_lines -D clippy::cognitive_complexity
     {{GUARDED_CARGO}} run -- {{CARGO}} test --manifest-path {{SCREENSHOT_MANIFEST}} --all-targets --locked
-    for request in {{SCREENSHOT_REQUEST_DIR}}/*.json; do bash scripts/screenshot/run.sh --request "$request" --output {{quote(CARGO_TARGET_DIR)}}/harness-screenshots || exit $?; done
+    status=0; for request in {{SCREENSHOT_REQUEST_DIR}}/*.json; do bash scripts/screenshot/run.sh --request "$request" --output {{quote(CARGO_TARGET_DIR)}}/harness-screenshots || status=$?; done; exit "$status"
 
 harness-screenshot-check: harness-screenshot-matrix-check
 
