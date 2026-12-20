@@ -1,5 +1,5 @@
 ---
-name: bulk-modification-protocol
+name: kcu-bulk-modification-protocol
 description: katana-chat-ui で複数ファイルの一括置換や破壊的変更を行う前に使う安全手順スキル。
 ---
 

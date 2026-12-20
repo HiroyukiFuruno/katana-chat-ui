@@ -1,5 +1,5 @@
 ---
-name: commit_and_push
+name: kcu-commit-and-push
 description: katana-chat-ui の commit と push を行うスキル。明示承認、関心事分離、日本語 commit message、通常 push の品質 gate を守る。
 ---
 
