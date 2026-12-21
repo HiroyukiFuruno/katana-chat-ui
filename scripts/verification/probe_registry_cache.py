@@ -25,7 +25,9 @@ WRAPPER = ['bash', 'scripts/verification/cached-matrix.sh']
 def metrics(text):
     def number(key):
         return int(re.findall(r'^'+key+r'[ \t]+(\d+)$', text, re.M)[0])
+    (size, unit), = re.findall(r'^Max cache size[ \t]+(\d+) (MiB|GiB)$', text, re.M)
     return dict(hits=number('Cache hits'), misses=number('Cache misses'),
+                limit_mib=int(size)*(1024 if unit == 'GiB' else 1),
                 kib=int(re.findall(r'^(\d+)\s+/var/cache/katana-rust/objects$', text, re.M)[0]))
 
 

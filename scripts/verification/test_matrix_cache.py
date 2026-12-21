@@ -16,6 +16,15 @@ PATHS = dict(cargo_volume='fresh-cargo', target_volume='fresh-target')
 
 
 class CacheTests(unittest.TestCase):
+    def test_probe_records_actual_limit_and_disk_usage_separately(self):
+        sample = ('Cache hits    1393\nCache misses    0\nCache size   1 GiB\n'
+                  'Max cache size    2 GiB\n1554316\t/var/cache/katana-rust/objects\n')
+        result = probe.metrics(sample)
+        self.assertEqual(result, dict(hits=1393, misses=0, kib=1554316, limit_mib=2048))
+        self.assertEqual(probe.metrics(sample.replace('2 GiB', '512 MiB'))['limit_mib'], 512)
+        with self.assertRaises(ValueError):
+            probe.metrics(sample.replace('Max cache size', 'unknown'))
+
     def test_probe_cannot_mount_a_checkout_with_an_active_verification(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
