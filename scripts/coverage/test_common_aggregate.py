@@ -64,6 +64,31 @@ class AggregateChainTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidEvidence,'cohort differs'):self.run_aggregate()
         self.assertEqual(self.e.f.invocations,[])
 
+    def test_native_rerun_can_use_the_original_confirmed_mac_measurement(self):
+        current=dict(self.e.context,run_attempt=2)
+        path=self.e.f.origin/'native/cohort.json'
+        path.write_text(json.dumps(dict(self.native_packet,context=current)))
+        row=self.restored['native']['files'][str(path)]
+        row.update(sha256=artifact(path)['sha256'],size=path.stat().st_size)
+        attempts={'mac-workspace-all-features':1,'native':2}
+        with patch('subprocess.run',side_effect=self.e.subprocess):
+            _,status,summary=aggregate(
+                self.restored,current,self.e.f.workspace,CODE_ROOT,self.output,attempts=attempts)
+        self.assertEqual(status,0)
+        self.assertEqual(summary['context'],current)
+
+    def test_only_primary_confirmed_producers_can_feed_a_later_aggregate(self):
+        current=dict(self.e.context,run_attempt=2)
+        attempts={'mac-workspace-all-features':1,'native':1}
+        with patch('subprocess.run',side_effect=self.e.subprocess):
+            packaged,status,summary=aggregate(
+                self.restored,current,self.e.f.workspace,CODE_ROOT,self.output,attempts=attempts)
+        self.assertEqual(status,0)
+        self.assertEqual(summary['context'],current)
+        self.assertEqual(summary['inputs'],{'mac':'c'*64,'native':'d'*64})
+        manifest=json.loads((Path(packaged['bundle_directory'])/'bundle.json').read_bytes())
+        self.assertEqual(manifest['context']['run_attempt'],2)
+
     def test_canonical_file_conflict_after_rehash_is_rejected_without_code_import(self):
         name=str(self.e.f.workspace/'Cargo.lock');row=self.restored['native']['files'][name]
         substitute=self.root/'UNIT-substitute-lock';substitute.write_text('UNIT wrong lock')

@@ -4,17 +4,36 @@ on:
     outputs:
       scope:
         value: ${{ jobs.validation-scope.outputs.scope }}
+      mac_ui:
+        value: ${{ jobs.validation-scope.outputs.mac_ui }}
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   validation-scope:
     runs-on: ubuntu-latest
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
+      mac_ui: ${{ steps.mac.outputs.result }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
+      - id: mac
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=execute
+          verifier=scripts/hooks/mac_ui.py
+          if git show "$BASE:$verifier" > "$RUNNER_TEMP/mac-ui.py" 2>/dev/null &&
+             git diff --quiet "$BASE" HEAD -- Justfile just scripts .github .cargo rust-toolchain rust-toolchain.toml; then
+            result="$(python3 -ISB "$RUNNER_TEMP/mac-ui.py")" || result=execute
+          fi
+          [[ "$result" == verified ]] || result=execute
+          echo "result=$result" >> "$GITHUB_OUTPUT"
       - run: python3 scripts/hooks/test_docs_scope.py
       - id: scope
         shell: bash

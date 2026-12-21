@@ -95,6 +95,14 @@ def execute(root, plan, environment):
               file=sys.stderr)
         return code or 3
     print(str(output / 'run.json'), flush=True)
+    if (not code and sys.platform == 'darwin' and environment.get('KCU_COVERAGE_REQUIRE_CLEAN_HEAD') == '1'
+            and plan[0][-1] == '_release-verify'):
+        from scripts.hooks.mac_receipt import record
+        try:
+            record(output, root)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            print(f'Mac UI receipt creation failed: {error}', file=sys.stderr)
+            return 3
     if code and environment.get('GITHUB_ACTIONS') == 'true':
         try:
             report_failure(output, state)

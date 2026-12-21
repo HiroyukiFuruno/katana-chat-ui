@@ -13,6 +13,9 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Prepare Linux libraries for package verification
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-dev
     - name: Create release tag
       shell: bash
       env:

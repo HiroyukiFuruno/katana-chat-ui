@@ -41,6 +41,20 @@ class DocumentationScopeTests(unittest.TestCase):
     def run_scope(self, *args, input=None):
         return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=ENV, input=input, text=True, capture_output=True)
 
+    def test_mac_evidence_guard_detects_case_sensitive_recipe_changes(self):
+        workflow = SCRIPT.parents[2] / ".github/workflows/validation-scope.yml"
+        prefix = 'git diff --quiet "$BASE" HEAD -- '
+        guard, = [line.strip() for line in workflow.read_text().splitlines()
+                  if line.strip().startswith(prefix)]
+        paths = guard.removeprefix(prefix).removesuffix("; then").split()
+        for path in ("Justfile", "just/hosts.just", "scripts/storybook/check-entrypoint.sh"):
+            self.write(path, "test\n")
+            self.git("add", path)
+            self.git("commit", "-qm", "change recipe")
+            changed = self.git("-c", "core.ignorecase=false", "diff", "--name-only",
+                               "HEAD^", "HEAD", "--", *paths)
+            self.assertEqual(changed, path)
+
     def classify(self, *args, input=None):
         result = self.run_scope("classify", *args, input=input)
         self.assertEqual(result.returncode, 0, result.stderr)

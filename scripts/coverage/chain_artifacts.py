@@ -1,9 +1,9 @@
-"""Same-attempt primary artifact binding and byte-preserving data staging only."""
+"""Bind each artifact to the execution GitHub reports for this run."""
 import hashlib
 from pathlib import Path
 from common import require,sha256
 from github_binding import positive_id,digest
-from chain_context import PREFIX,STEPS,UPLOAD,completed_job
+from chain_context import PREFIX,STEPS,UPLOAD,completed_job,producer_attempt
 from attempt_binding import instant
 from safe_bundle import LIMITS,restore_bundle,verify_staging
 from transport_fetch import download_archive
@@ -16,6 +16,7 @@ from io_paths import CanonicalIO,canonical_path
 def metadata(client,context,role,artifact_id,archive_sha,manifest_sha,source_sha=None,*,all_prerequisites=False):
     require(role in {'mac-workspace-all-features','native','coverage'},'unknown chain artifact role')
     job=completed_job(client,context,role,all_prerequisites=all_prerequisites)
+    context=dict(context,run_attempt=producer_attempt(client,context,role,job))
     step_name='Publish coverage aggregate bundle' if role=='coverage' else UPLOAD
     upload=[step for step in job['steps'] if step['name']==step_name]
     measure=[step for step in job['steps'] if step['name']==STEPS[role]]
@@ -104,7 +105,10 @@ def inventory(client,context):
 
 
 def discover(client,context,role,source_sha,manifest_sha=None):
-    name=role+'-'+context['source_head']+'-run-'+str(context['run_id'])+'-attempt-'+str(context['run_attempt'])
+    attempt=context['run_attempt']
+    if role!='coverage' and attempt>1:
+        attempt=producer_attempt(client,context,role,completed_job(client,context,role))
+    name=role+'-'+context['source_head']+'-run-'+str(context['run_id'])+'-attempt-'+str(attempt)
     rows=[row for row in inventory(client,context) if row['name']==name]
     require(len(rows)==1,'exact attempt artifact missing/ambiguous')
     row=rows[0];require(row['digest'].startswith('sha256:'),'artifact server digest absent')
