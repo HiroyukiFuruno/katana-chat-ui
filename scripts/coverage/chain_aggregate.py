@@ -1,4 +1,4 @@
-"""Common strict collector over two completed, same-attempt producers."""
+"""Collect completed producers bound to the same workflow run."""
 from pathlib import Path
 from common import require,artifact,save_json,checked_json,sha256
 from chain_context import coherent
@@ -10,10 +10,14 @@ from io_paths import IdentityIO
 from directory_io import fresh_directory
 
 
-def aggregate(restored,context,source,code_root,output):
+def aggregate(restored,context,source,code_root,output,*,attempts=None):
     source=Path(source);code_root=Path(code_root);output=Path(output)
     mac=packet(restored['mac'],'mac');native=packet(restored['native'],'native')
-    coherent(mac['context'],context);coherent(native['context'],context)
+    for role,data in [('mac-workspace-all-features',mac),('native',native)]:
+        attempt=context['run_attempt'] if attempts is None else attempts[role]
+        require(type(attempt) is int and 0 < attempt <= context['run_attempt'],'invalid producer attempt')
+        coherent(data['context'],dict(context,run_attempt=attempt))
+    require(mac['context']['run_attempt']<=native['context']['run_attempt'],'native predates Mac data')
     for key in ('workspace','source_snapshot','source_modes','anchor'):
         require(mac[key]==native[key],'producer cohort identity differs: '+key)
     require(set(native['canonical_roots'])<=set(mac['canonical_roots']),'native introduced an unbound canonical data prefix')

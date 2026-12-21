@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, master]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -14,10 +15,12 @@ env:
   CARGO_TERM_COLOR: always
 jobs:
   validation-scope:
+    if: github.event.pull_request.draft != true
+    permissions: {contents: read, pull-requests: read}
     uses: ./.github/workflows/validation-scope.yml
   lint:
     needs: validation-scope
-    if: always()
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - &scope-check
@@ -36,7 +39,7 @@ jobs:
         if: needs.validation-scope.outputs.scope == 'full'
   ast-lint:
     needs: validation-scope
-    if: always()
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - *scope-check
@@ -50,7 +53,7 @@ jobs:
   test:
     # 公開 KUC が受理する Noto Color Emoji を備えた環境で実行する。
     needs: validation-scope
-    if: always()
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     steps:
       - *scope-check
@@ -127,9 +130,9 @@ jobs:
           --mac-manifest-sha256 "${{ needs.mac-workspace-all-features.outputs.manifest_sha256 }}"
       - *producer-upload
   coverage:
-    if: ${{ always() }}
+    if: always() && github.event.pull_request.draft != true
     needs: [validation-scope, mac-workspace-all-features, native, lint, ast-lint, test, ui-harness, native-ui-matrix]
-    runs-on: macos-latest
+    runs-on: ${{ needs.validation-scope.outputs.scope == 'full' && 'macos-latest' || 'ubuntu-24.04' }}
     permissions: *producer-permissions
     steps:
       - *scope-check
@@ -168,8 +171,8 @@ jobs:
           path: ${{ steps.measure.outputs.bundle_directory }}
   ui-harness:
     needs: validation-scope
-    if: always()
-    runs-on: macos-latest
+    if: always() && github.event.pull_request.draft != true
+    runs-on: ${{ needs.validation-scope.outputs.scope == 'full' && needs.validation-scope.outputs.mac_ui != 'verified' && 'macos-latest' || 'ubuntu-24.04' }}
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
       CARGO_INCREMENTAL: "0"
@@ -177,14 +180,16 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - *scope-check
+      - if: needs.validation-scope.outputs.mac_ui == 'verified'
+        run: echo 'Verified local macOS UI evidence for this PR and revision' >> "$GITHUB_STEP_SUMMARY"
       - *full-checkout
       - uses: ./.github/actions/rust-quality-setup
-        if: needs.validation-scope.outputs.scope == 'full'
+        if: needs.validation-scope.outputs.scope == 'full' && needs.validation-scope.outputs.mac_ui != 'verified'
       - uses: ./.github/actions/macos-ui-harness
-        if: needs.validation-scope.outputs.scope == 'full'
+        if: needs.validation-scope.outputs.scope == 'full' && needs.validation-scope.outputs.mac_ui != 'verified'
   native-ui-matrix:
     needs: validation-scope
-    if: always()
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-24.04-arm
     steps:
       - *scope-check

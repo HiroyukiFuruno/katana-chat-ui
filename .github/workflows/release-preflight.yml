@@ -2,6 +2,7 @@ name: release-preflight
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, master]
   workflow_dispatch:
 
@@ -18,7 +19,7 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && startsWith(github.head_ref, 'release/v'))
     runs-on: macos-latest
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
@@ -54,7 +55,7 @@ jobs:
         run: just VERSION="${{ steps.version.outputs.version }}" release-check-macos
 
   release-preflight-native-linux-aarch64:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && startsWith(github.head_ref, 'release/v'))
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
@@ -72,7 +73,7 @@ jobs:
   release-preflight:
     if: >
       ${{ always() && (
-        github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')
+        github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft != true && startsWith(github.head_ref, 'release/v'))
       ) }}
     needs: [release-preflight-macos, release-preflight-native-linux-aarch64]
     runs-on: ubuntu-latest

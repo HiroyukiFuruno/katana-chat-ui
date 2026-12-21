@@ -103,3 +103,24 @@ def completed_job(client,context,name,*,all_prerequisites=False):
     require(all(step['status']=='completed' and step['conclusion'] in {'success','skipped'} for step in selected['steps']),
         'a failed producer step was hidden by job success')
     return selected
+
+
+def producer_attempt(client, context, role, job):
+    """GitHub が部分再実行で引き継いだ成功ジョブの実行元を照合する。"""
+    from attempt_binding import instant
+    attempt = positive_id(context['run_attempt'])
+    if role not in PRODUCERS or attempt == 1 or 'created_at' not in job:
+        return attempt
+    fields = ('run_id', 'head_sha', 'name', 'runner_id', 'started_at', 'completed_at', 'steps')
+    # 引き継ぎ時はジョブIDが変わるが実行時刻とステップは複製される。
+    while instant(job['created_at']) > instant(job['completed_at']):
+        require(attempt > 1 and job['run_attempt'] == attempt and job['name'] == role and job['status'] == 'completed'
+                and job['conclusion'] == 'success', 'invalid carried producer')
+        positive_id(job['runner_id'])
+        attempt -= 1
+        prior = completed_job(client, dict(context, run_attempt=attempt), role)
+        require(prior['run_attempt'] == attempt and job['id'] != prior['id'] and all(job[key] == prior[key] for key in fields)
+                and 'created_at' in prior, 'carried producer differs from the original job')
+        job = prior
+    require(instant(job['created_at']) <= instant(job['started_at']), 'ambiguous producer chronology')
+    return attempt

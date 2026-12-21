@@ -167,7 +167,7 @@ jobs:
   release:
     needs: [release-admission, release-verify-macos, release-verify-native-linux-aarch64]
     if: needs.release-admission.result == 'success' && needs.release-verify-macos.result == 'success' && needs.release-verify-native-linux-aarch64.result == 'success'
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:

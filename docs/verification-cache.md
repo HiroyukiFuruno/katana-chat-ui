@@ -35,3 +35,22 @@ Linux aarch64、Rust 1.100.1、3 jobs、debug 情報と incremental を無効化
 手元で明示的に指定した借用 target に限り、同じ checkout の `tmp/verification/managed-runs/<実行ID>/target-evidence.json` の絶対パスを `KCU_VERIFY_PRIOR_RECEIPTS` に指定できる。複数なら OS のパス区切りを使う。
 
 保存元と保存先の内容が一致し、所有者・モード・実パスの検査が通った場合にだけ保存先を再利用する。`reused` が真の記録は以前の保存先を参照するため、その保存先を削除しない。今回の検証結果、終了コード、カバレッジは毎回新たに取得する。
+
+## 開発機の Mac で完了した UI 検査
+
+Mac の標準 pre-push は全量検査に成功すると、表示した `run.json` の隣に `mac-ui.json` を作る。Draft PR の作成後、保守者は次の手順で検査結果をその PR に結び付けられる。実行 ID は `run.json` の親ディレクトリ名を使う。
+
+```sh
+python3 -B -m scripts.hooks.mac_receipt "$RUN_ID" --pr "$PR_NUMBER"
+python3 -B -m scripts.hooks.mac_receipt "$RUN_ID" --pr "$PR_NUMBER" --publish
+```
+
+最初のコマンドで公開内容を確認し、次のコマンドで PR に投稿する。ログ、画像本体、パスは公開しない。ベースと HEAD が変わっていない間に Ready にする。Draft 中のスキップは合格に数えず、Ready 後の実行結果を確認する。
+
+CI はベース側の検査コードで所有者の最新の未編集コメントを確認する。発行から 24 時間以内で、PR、両コミット、ツリー、Apple Silicon、Rust、検査項目、macOS に対応した画像ハッシュが一致する場合に限り、PR の `just ci-ui` の重複実行を省く。実行とログの正当性は保守者の申告に依存する。証跡がない場合や対象のずれ、定義変更、照会失敗時は macOS で検査する。マージ後は常に再検査し、専用ランナーでの実 IME 検査にもこの記録を流用しない。
+
+## OS 別の再実行
+
+実行機の割り当て失敗時は Actions で対象ジョブを指定して再実行する。依存するジョブも再実行される。Linux の計測だけが失敗した場合は `native`、集計だけなら `coverage` を選ぶ。Mac 計測のやり直し時はそれを入力とする Linux 計測も必要になる。
+
+同じ実行 ID の中で GitHub が成功を引き継いだ場合に限り、元のジョブの時刻・実行機・各ステップ、測定対象、ワークフローと成果物を照合する。元の成果物が消失したときは該当する計測からやり直す。集計は毎回 7 件すべての成功、全行到達、未到達 0 を要求する。

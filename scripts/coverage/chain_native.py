@@ -65,7 +65,8 @@ def run_native(source,code_root,anchor_record,io,tag,staging,context=None,requir
     require(base==mac_run['base_head'],'native source HEAD differs from completed Mac measurement')
     binding=authority.bind(hashes,modes) if require_clean or context else {'context':'worktree-quality','base_head':base,'candidate_head':None,'git_directory':str(source/'.git')}
     clean_binding=dict(binding)
-    binding=dict(binding,base_head=base,source_modes=artifact(io.canonical(source/'tmp/coverage-required/mac'/tag/'source-modes.json'),io=io))
+    # Linux のみ再実行した場合も、属性は検証済みの Mac 計測から取得する。
+    binding=dict(binding,base_head=base,source_modes=mac_run['source_modes'])
     code=CodeAuthority(code_root,hashes,modes)
     origin=create_origin(code_root,canonical,anchor['source_snapshot'],context,io=io)
     with fresh_directory(source,staging) as directory:

@@ -69,7 +69,8 @@ def native(client,context,source,out,bundle,args):
     sha=source_sha(source)
     binding=metadata(client,context,'mac-workspace-all-features',args.mac_artifact_id,args.mac_artifact_digest,args.mac_manifest_sha256,sha)
     restored=fetch_data(client,binding,source/'tmp/coverage-required/received'/('mac-'+tag),source)
-    mac_packet=packet(restored,'mac');coherent(mac_packet['context'],context)
+    mac_packet=packet(restored,'mac')
+    coherent(mac_packet['context'],dict(context,run_attempt=binding['context']['run_attempt']))
     io,_,_,_=install_mac({'mac':restored},mac_packet,source,source.parent/'tmp/coverage-required/installed'/tag)
     staging=source/'tmp/coverage-required/native-control'/tag
     logical,producer,origin,bound=run_native(source,ROOT,mac_packet['anchor'],io,tag,staging,context,True)
@@ -88,7 +89,8 @@ def aggregate(client,context,source,out,needs_path):
         binding=metadata(client,context,role,values['artifact_id'],values['artifact_digest'],values['manifest_sha256'],sha,all_prerequisites=True)
         bindings[role]=binding;restored[phase]=fetch_data(client,binding,out/phase,source.parent)
     from chain_aggregate import aggregate as collect_cohort
-    packaged,status,summary=collect_cohort(restored,context,source,ROOT,out)
+    attempts={role:binding['context']['run_attempt'] for role,binding in bindings.items()}
+    packaged,status,summary=collect_cohort(restored,context,source,ROOT,out,attempts=attempts)
     for role,binding in bindings.items():unchanged(client,context,role,binding)
     needs_file(needs_path)
     require(runtime(client,source,ROOT,'coverage')==context,'CI context changed during aggregate')
