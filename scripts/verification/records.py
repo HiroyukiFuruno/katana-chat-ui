@@ -99,21 +99,34 @@ def copy_artifact(path, saved):
         os.fsync(stream.fileno())
 
 
-def _artifacts(target, destination):
+def _paths(target):
     for folder, directories, files in os.walk(target, followlinks=False):
         parent = Path(folder)
         for name in directories:
             if (parent / name).is_symlink():
                 raise ValueError('symlink directory in disposable target; retaining output')
         for name in files:
-            path = parent / name
-            relative = path.relative_to(target)
-            mode = path.lstat().st_mode
-            if not stat.S_ISREG(mode):
-                raise ValueError('nonregular disposable output; retaining target')
-            if not important(path, relative):
-                continue
-            yield path, destination / relative, mode
+            yield parent / name
+
+
+def _inspect(item):
+    path, target, destination = item
+    relative = path.relative_to(target)
+    mode = path.lstat().st_mode
+    if not stat.S_ISREG(mode):
+        raise ValueError('nonregular disposable output; retaining target')
+    if important(path, relative):
+        return path, destination / relative, mode
+    return None
+
+
+def _artifacts(target, destination, pool):
+    # 小さなヘッダの読み取りをまとめ、ディレクトリをまたいでも探索順に判定を回収する。
+    paths = _paths(target)
+    while batch := list(islice(paths, 192)):
+        for match in pool.map(_inspect, ((path, target, destination) for path in batch)):
+            if match is not None:
+                yield match
 
 
 def _save_one(item):
@@ -142,9 +155,9 @@ def preserve(target, output, prior_receipts=()):
         # 既存の証跡が必要なのは借用したtargetで再利用を明示した場合だけ。
         from .preservation_reuse import load_index, reusable
         prior = load_index(prior_receipts, output)
-    items = _artifacts(target, destination)
     # 大量の証跡を一括投入せず、探索順で回収して全件成功後にだけ一覧を確定する。
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        items = _artifacts(target, destination, pool)
         while batch := list(islice(items, 64)):
             records.extend(pool.map(_save_one, ((path, saved, mode, target, prior, reusable)
                                                 for path, saved, mode in batch)))
