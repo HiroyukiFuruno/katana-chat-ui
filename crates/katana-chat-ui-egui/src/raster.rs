@@ -6,7 +6,7 @@ use eframe::egui;
 use katana_chat_ui::ChatUiSurface;
 use katana_chat_ui::kuc::{
     ChatUiRuntime, ChatUiRuntimeClipboard, ChatUiRuntimeEffect, ChatUiRuntimeError,
-    ChatUiRuntimeFrame, ChatUiRuntimeViewport,
+    ChatUiRuntimeFrame, ChatUiRuntimeInput, ChatUiRuntimeKey, ChatUiRuntimeViewport,
 };
 use std::{
     env,
@@ -114,6 +114,15 @@ fn process_input(
     current.composer.text = controller.composer_text_mut().clone();
     let mut frame = runtime.render(&current, viewport).map_err(runtime_error)?;
     for input in events::collect(ui, response) {
+        /* WHY: 変換中のReturnは候補操作に使われるため、確定文字はCommitでのみ受け取る。 */
+        if frame.composer.text_surface.preedit.is_some()
+            && matches!(
+                input,
+                ChatUiRuntimeInput::Key(ChatUiRuntimeKey::Enter { .. })
+            )
+        {
+            continue;
+        }
         let effects = runtime.dispatch(&frame, input).map_err(runtime_error)?;
         apply_effects(ui, response, controller, effects)?;
         current.composer.text = controller.composer_text_mut().clone();
