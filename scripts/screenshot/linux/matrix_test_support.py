@@ -13,6 +13,7 @@ COPIES = (
     "scripts/maintenance/cargo_guard_leases.py", "scripts/maintenance/cargo_guard_metadata.py",
     "scripts/maintenance/cargo_guard_targets.py", "scripts/verification/matrix_run.py",
     "scripts/verification/matrix_export.py", "scripts/verification/durable.py",
+    "scripts/verification/matrix_cache.py",
     "scripts/verification/records.py", "scripts/verification/processes.py",
     "scripts/verification/plans.py", "scripts/coverage/common.py",
     "scripts/coverage/native_roles.py", "scripts/coverage/native_stages.py",

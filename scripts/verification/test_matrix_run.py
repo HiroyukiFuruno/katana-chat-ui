@@ -27,7 +27,7 @@ class MatrixRunTests(unittest.TestCase):
             self.assertEqual(argv[argv.index('--user') + 1], f'{matrix.os.getuid()}:{matrix.os.getgid()}')
 
     def exercise(self, matrix_exit=0, export_exit=0, image_exit=0,
-                 after_error=False, changed=False, signal=False):
+                 after_error=False, changed=False, signal=False, archive=None):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name).resolve()
@@ -66,6 +66,7 @@ class MatrixRunTests(unittest.TestCase):
             identities[1] = subprocess.CalledProcessError(1, ['git', 'rev-parse', 'HEAD'])
         snapshots = [{'code': 'before'}, {'code': 'after' if changed else 'before'}]
         with patch.object(matrix, 'ROOT', root), patch.object(matrix, 'source_identity', side_effect=identities), \
+             patch.object(matrix.matrix_cache, 'archive', return_value=archive), \
              patch.object(matrix, 'snapshot', side_effect=snapshots), patch.object(matrix, 'capacity'), \
              patch.object(matrix, 'run_phase', side_effect=phase), patch.object(matrix, 'owned_volumes', side_effect=volumes), \
              patch.object(matrix, 'persist_tree'), patch.object(matrix, 'verify_saved', return_value={
@@ -73,6 +74,16 @@ class MatrixRunTests(unittest.TestCase):
             code = matrix.execute('matrix', output)
         receipt = json.loads(next(output.glob('lifecycle-*/run.json')).read_text())
         return code, calls, owned, recoveries, receipt
+
+    def test_trusted_cache_fetches_before_offline_build_and_never_during_export(self):
+        code, calls, _, _, _ = self.exercise(archive=Path('/archive.tar.gz'))
+        self.assertEqual(code, 0)
+        fetch, build, export = calls[-3:]
+        self.assertIn('scripts/coverage/native/fetch.sh', fetch)
+        self.assertNotIn(matrix.matrix_cache.VOLUME, str(fetch))
+        self.assertIn(matrix.matrix_cache.VOLUME, str(build))
+        self.assertIn('CARGO_NET_OFFLINE=true', build)
+        self.assertNotIn(matrix.matrix_cache.VOLUME, str(export))
 
     def test_success_uses_resolved_image_fresh_volume_and_original_matrix_command(self):
         code, calls, owned, _, receipt = self.exercise()

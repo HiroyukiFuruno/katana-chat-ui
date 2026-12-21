@@ -23,6 +23,8 @@ class RunMatrixTargetRoutingTests(unittest.TestCase):
             PYTHONDONTWRITEBYTECODE="1",
         )
         self.env.pop("CARGO_TARGET_DIR", None)
+        self.env.pop("KCU_TRUSTED_LOCAL_CACHE", None)
+        self.env.pop("KCU_SCCACHE_ARCHIVE", None)
 
     def _run(self, *args, target=None):
         env = self.env.copy()
