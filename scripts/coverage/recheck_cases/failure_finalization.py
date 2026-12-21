@@ -59,6 +59,7 @@ class FailureFinalizationTests(AdmissionTestSupport):
             self.assertEqual(receipt['message'], 'all seven locks required')
             self.assertFalse((output / 'source-after.json').exists())
 
+    @mock.patch.dict('os.environ', KCU_TRUSTED_LOCAL_CACHE='0')
     def test_secondary_finalization_failures_do_not_mask_primary_stage_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             before = ADMISSION.snapshot(ROOT)
