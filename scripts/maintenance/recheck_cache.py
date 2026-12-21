@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 from common import require
 from io_paths import canonical_path, safe_components
 REPOSITORY = 'HiroyukiFuruno/katana-chat-ui'
@@ -31,13 +32,39 @@ def canonical_cargo_path(value):
 def default_canonical_cargo():
     return canonical_cargo_path(str(Path(os.environ.get('CARGO_HOME') or (Path.home() / '.cargo')).expanduser().resolve()))
 
+def inspect_image(image):
+    require(re.fullmatch('sha256:[0-9a-f]{64}', image), 'cache image ID invalid')
+    row, = json.loads(subprocess.check_output(['docker', 'image', 'inspect', image]))
+    return row
+
+
+def cargo_runtime_key(image):
+    # 証明だけが変わる場合も実行した image ID は証跡に残す。取得用の鍵は実体から求める。
+    row = inspect_image(image)
+    require(row['Id'] == image and row['Os'] == 'linux' and row['Architecture'] == 'arm64',
+            'cache inspection platform or image differs')
+    layers = row['RootFS']['Layers']
+    require(row['RootFS']['Type'] == 'layers' and isinstance(layers, list) and layers
+            and all(re.fullmatch('sha256:[0-9a-f]{64}', layer) for layer in layers),
+            'cache image layers absent or invalid')
+    require(isinstance(row['Config'], dict) and row['Config'], 'cache image configuration absent')
+    runtime = {name: row[name] for name in ('Os', 'Architecture', 'RootFS', 'Config')}
+    runtime['variant'] = row.get('Variant')
+    return hashlib.sha256(json.dumps(runtime, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
 def default_cache(source, image, canonical_cargo):
     binding = {
         'repository': str(safe_components(canonical_path(source))),
         'image_id': image,
         'canonical_cargo': canonical_cargo,
     }
-    digest_value = hashlib.sha256(json.dumps(binding, sort_keys=True, separators=(',', ':')).encode()).digest()
+    key = binding
+    if os.environ.get('KCU_TRUSTED_LOCAL_CACHE') == '1' and not any(
+            name in os.environ for name in ('CI', 'GITHUB_ACTIONS', 'GITHUB_EVENT_NAME')):
+        binding['runtime_sha256'] = cargo_runtime_key(image)
+        key = {name: value for name, value in binding.items() if name != 'image_id'}
+    digest_value = hashlib.sha256(json.dumps(key, sort_keys=True, separators=(',', ':')).encode()).digest()
     cohort = str(int.from_bytes(digest_value, 'big', signed=False) or 1) + '-1'
     cargo = cache_settings(cohort, canonical_cargo)
     return cargo, {

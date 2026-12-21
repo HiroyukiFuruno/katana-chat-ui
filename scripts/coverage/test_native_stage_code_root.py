@@ -1,6 +1,6 @@
 """UNIT source-binding recipes for default and code-root native stages."""
 import unittest
-from native_roles import FOCUS_BINARY, focus_paths
+from native_roles import FOCUS_BINARY, ROLE_NAMES, build_argv, focus_paths
 from native_stages import execution_paths, stage_argv
 
 
@@ -63,3 +63,16 @@ class NativeCodeRootBindingTests(unittest.TestCase):
                             for name, path in tools_paths.items() if name in HELPERS[:7]))
         self.assertEqual(tools_paths["program"],
                          "/workspace/tools/manual-host-floem/examples/native_focus_contract.rs")
+
+
+class NativeBuildJobsTests(unittest.TestCase):
+    def test_cargo_uses_build_container_job_budget(self):
+        paths = execution_paths('/src', '/out', '1-1')
+        stage = stage_argv('build', paths, 'sha256:' + '1' * 64, '/src', '/cargo')
+        cpu = stage[stage.index('--cpus') + 1]
+        self.assertEqual(cpu, '3')
+        self.assertIn('CARGO_BUILD_JOBS=' + cpu, stage)
+        for role in ROLE_NAMES:
+            with self.subTest(role=role):
+                args = build_argv(role)
+                self.assertFalse(any(arg.startswith(('-j', '--jobs')) for arg in args))

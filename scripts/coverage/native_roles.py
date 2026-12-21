@@ -44,7 +44,7 @@ def build_argv(role):
     row=spec(role)
     command=['cargo','test' if row['kind']=='test' else ('rustc' if row['probe'] in ('floem','focus') else 'build')]
     if row['kind']=='test':command+=['--no-run']
-    command+=['--locked','--all-features','-j','2','--target',TARGET,'--message-format=json']
+    command+=['--locked','--all-features','--target',TARGET,'--message-format=json']
     if row['profile']=='release':command+=['--release']
     command+=['--manifest-path',row['manifest'],'--'+row['kind'],row['name']]
     if row['probe'] in ('floem','focus'):command+=['--','-C','instrument-coverage']

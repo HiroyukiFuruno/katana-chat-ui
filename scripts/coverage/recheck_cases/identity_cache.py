@@ -9,6 +9,7 @@ from ._recheck_test_support import (
 class IdentityCacheTests(AdmissionTestSupport):
     def setUp(self):
         super().setUp()
+        self.enterContext(mock.patch.dict(os.environ, KCU_TRUSTED_LOCAL_CACHE='0'))
         (ROOT / 'tmp/verification/recheck-admission').mkdir(parents=True, exist_ok=True)
 
     def test_ci_origin_uses_workflow_sha_from_actions(self):
@@ -107,3 +108,30 @@ class IdentityCacheTests(AdmissionTestSupport):
             self.assertEqual(origin['kind'], 'local-worktree')
             self.assertEqual(origin['source_snapshot'], seal)
             self.assertEqual(json.loads((output / 'code-origin.json').read_text())['code_root'], str(ROOT))
+
+    def test_trusted_cache_tracks_runtime_without_rebinding_image(self):
+        def cache(label, layer='1', config='x', **environment):
+            image = 'sha256:' + label * 64
+            row = dict(Id=image, Os='linux', Architecture='arm64', Config={'User': config},
+                       RootFS=dict(Type='layers', Layers=['sha256:' + layer * 64]))
+            with mock.patch.dict(os.environ, dict(KCU_TRUSTED_LOCAL_CACHE='1', **environment), clear=True):
+                with mock.patch('recheck_cache.inspect_image', return_value=row):
+                    return ADMISSION.default_cache(ROOT, image, '/Users/unit/.cargo')
+
+        first, first_binding = cache('a')
+        second, second_binding = cache('b')
+        self.assertEqual(first, second)
+        self.assertNotEqual(first_binding['image_id'], second_binding['image_id'])
+        self.assertEqual(first_binding['runtime_sha256'], second_binding['runtime_sha256'])
+        self.assertNotEqual(first, cache('a', layer='2')[0])
+        self.assertNotEqual(first, cache('a', config='y')[0])
+        for marker in ['CI', 'GITHUB_ACTIONS', 'GITHUB_EVENT_NAME']:
+            self.assertNotEqual(first, cache('a', **{marker: 'true'})[0])
+        with self.assertRaises(ValueError):
+            cache('a', layer='x')
+
+    def test_trusted_cache_rejects_mismatched_inspection(self):
+        with mock.patch.dict(os.environ, {'KCU_TRUSTED_LOCAL_CACHE': '1'}, clear=True):
+            with mock.patch('recheck_cache.inspect_image', return_value={'Id': 'wrong'}):
+                with self.assertRaisesRegex(ValueError, 'image differs'):
+                    ADMISSION.default_cache(ROOT, 'sha256:' + 'a' * 64, '/Users/unit/.cargo')
