@@ -1,5 +1,6 @@
 """Real target ownership and lease refusals; no Cargo build is needed."""
 from pathlib import Path
+import json
 import subprocess
 import sys
 from unittest.mock import patch
@@ -44,6 +45,71 @@ class ResourceTests(CheckoutCase):
         self.assertEqual(saved.read_bytes(), b'initial')
         saved.write_bytes(b'changed')
         self.assertEqual(original.read_bytes(), b'new run')
+
+    def test_explicit_prior_receipt_reuses_verified_save_without_copying(self):
+        target = Path(target_resource(self.root, 'reuse-save', None)['path'])
+        profile = target / 'coverage-required' / 'old.profraw'
+        profile.parent.mkdir(parents=True)
+        profile.write_bytes(b'old profile')
+        output = self.root / 'tmp/verification/managed-runs/current'
+        output.mkdir(parents=True)
+        prior = self.root / 'tmp/verification/managed-runs/prior' / 'target-evidence'
+        prior.mkdir(parents=True)
+        saved = prior / 'old.profraw'
+        copy_artifact(profile, saved)
+        receipt = prior.parent / 'target-evidence.json'
+        receipt.write_text(json.dumps([{'original': str(profile), 'saved': str(saved),
+                                        'sha256': digest(saved)}]))
+        with patch('scripts.verification.records.copy_artifact', side_effect=AssertionError('copy')):
+            rows = preserve(target, output, (receipt,))
+        self.assertTrue(rows[0]['reused'])
+        self.assertEqual(Path(rows[0]['saved']), saved)
+        chained = output.with_name('chained')
+        chained.mkdir()
+        again = preserve(target, chained, (output / 'target-evidence.json',))
+        self.assertEqual(again, rows)
+        profile.write_bytes(b'changed')
+        changed = output.with_name('changed')
+        changed.mkdir()
+        newer, = preserve(target, changed, (receipt,))
+        self.assertNotIn('reused', newer)
+        self.assertEqual(Path(newer['saved']).read_bytes(), b'changed')
+        self.assertEqual(saved.read_bytes(), b'old profile')
+
+    def test_corrupt_or_redirected_prior_evidence_fails_without_mutating_source(self):
+        target = Path(target_resource(self.root, 'corrupt-save', None)['path'])
+        profile = target / 'one.profraw'
+        profile.write_bytes(b'original')
+        prior = self.root / 'tmp/verification/managed-runs/prior'
+        prior.mkdir(parents=True)
+        row, = preserve(target, prior)
+        saved = Path(row['saved'])
+        receipt = prior / 'target-evidence.json'
+        saved.write_bytes(b'tampered')
+        for case in ('tampered', 'linked-save', 'linked-receipt'):
+            with self.subTest(case=case):
+                if case == 'linked-save':
+                    saved.unlink()
+                    saved.symlink_to(profile)
+                if case == 'linked-receipt':
+                    real = receipt.rename(prior / 'real.json')
+                    receipt.symlink_to(real)
+                output = prior.with_name(case)
+                output.mkdir()
+                with self.assertRaises(ValueError):
+                    preserve(target, output, (receipt,))
+                self.assertFalse((output / 'target-evidence.json').exists())
+                self.assertEqual(profile.read_bytes(), b'original')
+
+    def test_invalid_prior_receipt_is_an_explicit_failure(self):
+        target = Path(target_resource(self.root, 'reuse-fallback', None)['path'])
+        profile = target / 'one.profraw'
+        profile.write_bytes(b'current')
+        prior = self.root / 'prior.json'
+        prior.write_text(json.dumps([{'original': str(profile), 'saved': str(profile),
+                                      'sha256': digest(profile)}]))
+        with self.assertRaisesRegex(ValueError, 'managed verification run'):
+            preserve(target, self.output(), (prior,))
 
     def test_owned_target_is_removed_after_verified_preservation(self):
         resource = target_resource(self.root, 'one', None)

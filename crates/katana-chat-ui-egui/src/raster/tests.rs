@@ -11,6 +11,7 @@ mod input;
 #[derive(Default)]
 struct Controller {
     text: String,
+    submissions: usize,
 }
 
 impl EguiChatController for Controller {
@@ -19,6 +20,7 @@ impl EguiChatController for Controller {
     }
     fn attach(&mut self) {}
     fn submit(&mut self) -> Result<(), String> {
+        self.submissions += 1;
         Ok(())
     }
     fn stop(&mut self) -> Result<(), String> {

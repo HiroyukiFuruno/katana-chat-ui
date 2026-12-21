@@ -41,6 +41,9 @@ def execute(root, plan, environment):
     temporary = target / '.verification-tmp'
     temporary.mkdir(exist_ok=True)
     env = dict(environment, CARGO_TARGET_DIR=str(target), TMPDIR=str(temporary))
+    prior_receipts = ()
+    if not resource['owned'] and not any(key in environment for key in ('CI', 'GITHUB_ACTIONS', 'GITHUB_EVENT_NAME')):
+        prior_receipts = tuple(filter(None, environment.get('KCU_VERIFY_PRIOR_RECEIPTS', '').split(os.pathsep)))
     state = {'schema': 'kcu-verification-run-v1', 'run_id': run_id, 'root': str(root),
              'source_before': source, 'target': resource, 'plan': plan,
              'phases': [], 'state': 'running'}
@@ -70,7 +73,7 @@ def execute(root, plan, environment):
     state['state'] = 'finalizing'
 
     def save_evidence():
-        preserve(target, output)
+        preserve(target, output, prior_receipts)
         state['evidence_saved'] = True
         save_json(output / 'run.json', state)
 

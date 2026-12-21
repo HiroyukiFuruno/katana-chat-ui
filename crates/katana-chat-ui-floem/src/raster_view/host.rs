@@ -30,6 +30,7 @@ pub(super) struct RasterChatView<OnAction, OnDraft> {
     image_hash: Vec<u8>,
     ime_trace_seq: u64,
     control: chord::ControlPress,
+    window_inactive: bool,
 }
 
 impl<OnAction, OnDraft> RasterChatView<OnAction, OnDraft>
@@ -63,6 +64,7 @@ where
             image_hash: Vec::new(),
             ime_trace_seq: 0,
             control: chord::ControlPress::default(),
+            window_inactive: false,
         })
     }
 
@@ -108,6 +110,14 @@ where
     }
 
     fn dispatch(&mut self, input: ChatUiRuntimeInput) {
+        if self.window_inactive
+            && !matches!(
+                input,
+                ChatUiRuntimeInput::FocusLost | ChatUiRuntimeInput::ImeCancel
+            )
+        {
+            return;
+        }
         if self.frame.is_none() {
             self.refresh(self.viewport());
         }

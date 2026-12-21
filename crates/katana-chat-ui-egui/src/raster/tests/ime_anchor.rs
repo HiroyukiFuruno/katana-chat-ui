@@ -67,6 +67,44 @@ fn preedit_moves_ime_anchor_and_cancel_restores_it_without_committing() -> Resul
     Ok(())
 }
 
+#[test]
+fn return_during_marked_text_neither_inserts_newline_nor_submits() -> Result<(), String> {
+    let surface = ChatUiSurface::from_render_model(&ChatSession::new().render_model());
+    let context = egui::Context::default();
+    let mut view = EguiKucView::default();
+    let mut controller = Controller::default();
+    render(&context, &mut view, &surface, &mut controller, Vec::new())?;
+    let click = composer_click_events(&mut view, &surface)?;
+    render(&context, &mut view, &surface, &mut controller, click)?;
+    let preedit = egui::Event::Ime(egui::ImeEvent::Preedit {
+        text: "日本語".into(),
+        active_range_chars: None,
+    });
+    for event in [preedit, return_key()] {
+        let events = vec![event];
+        render(&context, &mut view, &surface, &mut controller, events)?;
+    }
+    assert_eq!(controller.text, "");
+    let commit = egui::Event::Ime(egui::ImeEvent::Commit("日本語".into()));
+    render(&context, &mut view, &surface, &mut controller, vec![commit])?;
+    assert_eq!(controller.text, "日本語");
+    let events = vec![return_key()];
+    render(&context, &mut view, &surface, &mut controller, events)?;
+    assert_eq!(controller.text, "日本語\n");
+    assert_eq!(controller.submissions, 0);
+    Ok(())
+}
+
+fn return_key() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    }
+}
+
 fn composer_click_events(
     view: &mut EguiKucView,
     surface: &ChatUiSurface,

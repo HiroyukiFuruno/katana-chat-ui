@@ -117,24 +117,36 @@ def _artifacts(target, destination):
 
 
 def _save_one(item):
-    path, saved, mode = item
-    saved.parent.mkdir(parents=True, exist_ok=True)
+    path, saved, mode, target, prior, reusable = item
     before = digest(path)
-    copy_artifact(path, saved)
-    saved.chmod(stat.S_IMODE(mode))
-    if before != digest(saved) or before != digest(path):
+    reused = reusable(path, target, before, prior, digest) if prior else None
+    persisted = reused or saved
+    if not reused:
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        copy_artifact(path, saved)
+        saved.chmod(stat.S_IMODE(mode))
+    saved_changed = not reused and before != digest(persisted)
+    if saved_changed or before != digest(path):
         raise OSError('verification artifact changed while saving')
-    return {'original': str(path), 'saved': str(saved), 'sha256': before}
+    return {'original': str(path), 'saved': str(persisted), 'sha256': before,
+            **({'reused': True} if reused else {})}
 
 
-def preserve(target, output):
+def preserve(target, output, prior_receipts=()):
     destination = output / 'target-evidence'
     destination.mkdir()
     records = []
+    prior = {}
+    reusable = None
+    if prior_receipts:
+        # 既存の証跡が必要なのは借用したtargetで再利用を明示した場合だけ。
+        from .preservation_reuse import load_index, reusable
+        prior = load_index(prior_receipts, output)
     items = _artifacts(target, destination)
     # 大量の証跡を一括投入せず、探索順で回収して全件成功後にだけ一覧を確定する。
     with ThreadPoolExecutor(max_workers=4) as pool:
         while batch := list(islice(items, 64)):
-            records.extend(pool.map(_save_one, batch))
+            records.extend(pool.map(_save_one, ((path, saved, mode, target, prior, reusable)
+                                                for path, saved, mode in batch)))
     save_json(output / 'target-evidence.json', records)
     return records

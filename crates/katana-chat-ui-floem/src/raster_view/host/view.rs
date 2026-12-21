@@ -73,7 +73,7 @@ where
         let Some(img) = self.refresh(viewport).cloned() else {
             return;
         };
-        if focused {
+        if focused && !self.window_inactive {
             self.set_ime_cursor();
         }
         submit(Img {

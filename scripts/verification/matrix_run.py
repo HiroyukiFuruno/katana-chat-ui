@@ -15,6 +15,7 @@ from native_stages import execution_paths
 from scripts.coverage.native.volumes import owned_volumes
 from scripts.screenshot.linux.matrix import HOSTS, SCENARIOS
 from scripts.verification.durable import persist_tree
+from scripts.verification import matrix_cache
 from scripts.verification.matrix_export import verify_saved
 from scripts.verification.plans import capacity
 from scripts.verification.processes import interruptible, run_phase
@@ -42,7 +43,7 @@ def export_argv(output, image, paths, mode, partial):
             *(['--partial'] if partial else [])]
 
 
-def check_argv(output, image, paths, mode):
+def check_argv(output, image, paths, mode, archive=None):
     return ['docker', 'run', '--rm', '--init', '--platform', 'linux/arm64',
             '--cpus', '3', '--memory', '4g', '--pids-limit', '512',
             '--mount', 'type=bind,src='+str(ROOT)+',dst=/workspace,readonly',
@@ -52,7 +53,9 @@ def check_argv(output, image, paths, mode):
             '--workdir', '/workspace', '--env', 'CARGO_TARGET_DIR=/target',
             '--env', 'CARGO_INCREMENTAL=0', '--env', 'CARGO_PROFILE_DEV_DEBUG=0',
             '--env', 'CARGO_BUILD_JOBS=3', '--env', 'RUSTFLAGS=-D warnings',
-            '--env', 'PYTHONDONTWRITEBYTECODE=1', image,
+            '--env', 'PYTHONDONTWRITEBYTECODE=1',
+            *(matrix_cache.options(archive) if archive else []), image,
+            *(['bash', 'scripts/verification/cached-matrix.sh'] if archive else []),
             'bash', 'scripts/screenshot/linux/run-checks.sh', mode]
 
 
@@ -117,7 +120,10 @@ def execute(mode, output):
         if mode == 'matrix':
             prepare_image_directories(output)
         with owned_volumes(paths, lifecycle, recover):
-            run('matrix', check_argv(output, image, paths, mode))
+            archive = matrix_cache.archive()
+            if archive:
+                run('fetch', matrix_cache.fetch_argv(ROOT, image, paths))
+            run('matrix', check_argv(output, image, paths, mode, archive))
             recover(False)
     except BaseException as error:
         if isinstance(error, PhaseFailure):
