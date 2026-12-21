@@ -63,7 +63,7 @@ class ReceiptTests(CheckoutCase):
             (self.comment, dict(self.pr, head={'sha': 'a'*40}), False),
             (self.comment, dict(self.pr, state='closed'), False)
         ]:
-            with patch.object(mac_ui, 'api', side_effect=[[self.comment], live, last]):
+            with patch.object(mac_ui, 'api', side_effect=[[self.comment], live, [last]]):
                 self.assertEqual(mac_ui.reusable(self.event), expected)
 
     def test_missing_superseded_untrusted_or_modified(self):
@@ -74,6 +74,20 @@ class ReceiptTests(CheckoutCase):
         for change in (dict(updated_at='edited'), dict(user=dict(id=12, type='Bot')),
                        dict(body=self.body.replace('{"arch"', '{"pr":14,"arch"'))):
             self.assertFalse(mac_ui.valid(dict(self.comment, **change), 12, self.expected, time.time()))
+
+    def test_github_readback_ignores_display_fields_only(self):
+        listed = dict(self.comment, user=dict(self.comment['user'], avatar_url='a'),
+                      performed_via_github_app={'client_id': 'list-only'})
+        refreshed = dict(self.comment, user=dict(self.comment['user'], avatar_url='b'), pin=None)
+        for change, ok in [({}, True), ({'id': 45}, False), ({'updated_at': 'edited'}, False),
+                           ({'user': {'type': 'User', 'id': 13}}, False),
+                           ({'body': self.body + ' '}, False)]:
+            with self.subTest(change=change), patch.object(
+                    mac_ui, 'api', side_effect=[[listed], self.pr, [dict(refreshed, **change)]]):
+                self.assertEqual(mac_ui.reusable(self.event), ok)
+        for last in ([], [listed, dict(listed, id=45, body=mac_ui.MARKER + '{}')]):
+            with patch.object(mac_ui, 'api', side_effect=[[listed], self.pr, last]):
+                self.assertFalse(mac_ui.reusable(self.event))
 
     def test_scope_revision_result_and_age_are_mandatory(self):
         data = json.loads(self.body[len(mac_ui.MARKER):])

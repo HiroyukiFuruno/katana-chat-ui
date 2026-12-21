@@ -80,6 +80,15 @@ def expected_payload(pr, base, head, tree):
                 os='Darwin', arch='arm64', rust='1.100.1', checks=SCOPE, outcome='success')
 
 
+def latest(number, owner):
+    # 最新の保守者申告だけを採用し、古い成功には戻らない。
+    comments = api(f'issues/{number}/comments?per_page=100')
+    matches = [c for c in comments if c['user']['id'] == owner and c['body'].startswith(MARKER)]
+    if not matches or len(comments) >= 100:
+        return None
+    return max(matches, key=lambda row: row['id'])
+
+
 def reusable(event):
     repo = event['repository']
     number = event['number']
@@ -95,16 +104,15 @@ def reusable(event):
         return False
     expected = expected_payload(number, base, head, tree)
     owner = repo['owner']['id']
-    # 最新の保守者申告だけを採用し、古い成功には戻らない。
-    comments = api(f'issues/{number}/comments?per_page=100')
-    matches = [c for c in comments if c['user']['id'] == owner and c['body'].startswith(MARKER)]
-    if not matches or len(comments) >= 100:
-        return False
-    current = max(matches, key=lambda row: row['id'])
-    if not valid(current, owner, expected, time.time()):
+    current = latest(number, owner)
+    if not current or not valid(current, owner, expected, time.time()):
         return False
     live = api(f'pulls/{number}')
-    return (api(f"issues/comments/{current['id']}") == current and live['state'] == 'open'
+    # 投稿の同一性と有効性を再検査する。GitHub の表示用フィールドは取得ごとに異なる。
+    again = latest(number, owner)
+    return (again is not None and valid(again, owner, expected, time.time())
+            and all(again[k] == current[k] for k in ('id', 'created_at', 'updated_at', 'body'))
+            and live['state'] == 'open'
             and all(live[key]['sha'] == pr[key]['sha'] for key in ('base', 'head')))
 
 

@@ -29,7 +29,7 @@ jobs:
           result=execute
           verifier=scripts/hooks/mac_ui.py
           if git show "$BASE:$verifier" > "$RUNNER_TEMP/mac-ui.py" 2>/dev/null &&
-             git diff --quiet "$BASE" HEAD -- scripts/hooks scripts/verification scripts/screenshot justfile just .github; then
+             git diff --quiet "$BASE" HEAD -- Justfile just scripts .github .cargo rust-toolchain rust-toolchain.toml; then
             result="$(python3 -ISB "$RUNNER_TEMP/mac-ui.py")" || result=execute
           fi
           [[ "$result" == verified ]] || result=execute
