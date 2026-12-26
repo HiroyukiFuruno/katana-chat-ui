@@ -57,6 +57,19 @@ class ReceiptTests(CheckoutCase):
         self.assertNotIn('reused', row)
         self.assertTrue(Path(row['saved']).is_relative_to(state.parent))
 
+    def test_foreign_checkout_receipt_retains_owned_target(self):
+        foreign = self.root / 'other/tmp/verification/managed-runs/old/target-evidence.json'
+        foreign.parent.mkdir(parents=True)
+        foreign.write_bytes(self.receipt.read_bytes())
+        self.receipt = foreign
+        code, state = self.verify()
+        self.assertEqual(code, 3)
+        run = json.loads(state.read_bytes())
+        self.assertEqual(run['cleanup_error'], 'prior receipt belongs to another checkout')
+        self.assertEqual(run['state'], 'retained')
+        self.assertEqual((Path(run['target']['path']) / self.original.name).read_bytes(), b'profile')
+        self.assertFalse((state.parent / foreign.name).exists())
+
     def test_mode_mismatch_creates_new_copy(self):
         self.saved.chmod(0o400)
         code, state = self.verify()

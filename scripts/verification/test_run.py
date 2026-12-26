@@ -40,6 +40,7 @@ class RunTests(CheckoutCase):
     def run_command(self, source):
         environment = dict(os.environ, KCU_VERIFY_FREE_FLOOR_GIB='0')
         environment.pop('CARGO_TARGET_DIR', None)
+        environment.pop('KCU_VERIFY_PRIOR_RECEIPTS', None)
         with patch('scripts.verification.resources.shutil.which', return_value=None):
             result = execute(self.root, [[sys.executable, '-B', '-c', source]], environment)
         receipts = list((self.root / 'tmp/verification/managed-runs').glob('*/run.json'))
