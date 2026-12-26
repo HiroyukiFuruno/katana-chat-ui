@@ -113,7 +113,7 @@ class TransportPipelineTests(unittest.TestCase):
         refs={name:{'path':'/canonical/review/'+name+'.json','sha256':hashlib.sha256(data).hexdigest()}
               for name,data in [('source_snapshot',source),('anchor',anchor),('plan',plan)]}
         review={'schema':'root-coverage-review-v1','candidate_head':HEAD,'base_head':'b'*40,
-            'scope':'workspace/all-features','draft_pr':'https://github.com/HiroyukiFuruno/katana-chat-ui/pull/7',
+            'scope':'workspace/all-features','draft_pr':'https://github.com/yukiyukiyukihiro/katana-chat-ui/pull/7',
             'required_producers':['mac-workspace-all-features','native'],**refs,'reviews':{'anchor':{'path':'/canonical/review/anchor-review.md','sha256':hashlib.sha256(b'UNIT anchor review').hexdigest()},'plan':{'path':'/canonical/review/plan-review.md','sha256':hashlib.sha256(b'UNIT plan review').hexdigest()}}}
         receipt=json.dumps(review).encode()
         pins={name:record['sha256'] for name,record in refs.items()};pins['review_receipt']=hashlib.sha256(receipt).hexdigest()

@@ -152,7 +152,7 @@ def preserve(target, output, prior_receipts=()):
     prior = {}
     reusable = None
     if prior_receipts:
-        # 既存の証跡が必要なのは借用したtargetで再利用を明示した場合だけ。
+        # 明示された保存先だけを照合し、今回の計測と検証は省略しない。
         from .preservation_reuse import load_index, reusable
         prior = load_index(prior_receipts, output)
     # 大量の証跡を一括投入せず、探索順で回収して全件成功後にだけ一覧を確定する。

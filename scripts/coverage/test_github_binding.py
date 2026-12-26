@@ -63,6 +63,12 @@ class GitHubBindingTests(unittest.TestCase):
             (PREFIX + "/issues/comments/8", ("issue_url",), "https://api.github.com" + PREFIX + "/issues/9")]
         self.assert_changes(changes)
 
+    def test_previous_repository_owner_is_rejected(self):
+        client = UnitGitHub()
+        client.data[PREFIX]["full_name"] = "HiroyukiFuruno/katana-chat-ui"
+        with self.assertRaises(InvalidEvidence):
+            self.verify(client)
+
     def test_wrong_run_repository_head_workflow_attempt_event_rejected(self):
         path = PREFIX + "/actions/runs/40"
         changes = [(path, keys, value) for keys, value in [

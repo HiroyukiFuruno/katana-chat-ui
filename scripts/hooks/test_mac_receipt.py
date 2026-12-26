@@ -4,12 +4,47 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
 import time
+import tomllib
+from unittest import TestCase
 from unittest.mock import patch
 
 from scripts.verification.records import digest, source_identity
 from scripts.verification.test_support import CheckoutCase
 from scripts.hooks import mac_ui, mac_receipt
+
+
+class ToolchainTests(TestCase):
+    def test_capture_and_aggregate_preinstall_every_required_component(self):
+        root = Path(__file__).resolve().parents[2]
+        config = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]
+        coverage = ".github/actions/coverage-toolchain"
+        workflow = (root / ".github/workflows/ci.yml").read_text()
+        producer = workflow.split("\n  mac-workspace-all-features:", 1)[1].split("\n  native:", 1)[0]
+        aggregate = workflow.split("\n  coverage:", 1)[1].split("\n  ui-harness:", 1)[0]
+        tools = (root / ".github/actions/coverage-mac-tools/action.yml").read_text()
+        self.assertIn("uses: ./.github/actions/coverage-mac-tools", producer)
+        for steps in (tools, aggregate):
+            self.assertIn(f"uses: ./{coverage}\n", steps)
+        setup = (root / coverage / "action.yml").read_text().splitlines()
+        self.assertIn("toolchain: " + config["channel"], [line.strip() for line in setup])
+        components, = [line.partition(":")[2] for line in setup if line.strip().startswith("components:")]
+        self.assertEqual({item.strip() for item in components.split(",")},
+                         {"llvm-tools-preview", *config["components"]})
+
+    def test_fresh_local_toolchain_includes_quality_tools(self):
+        root = Path(__file__).resolve().parents[2]
+        config = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]
+        self.assertLessEqual({"rustfmt", "clippy"}, set(config.get("components", [])))
+
+    def test_local_channel_matches_mac_receipt_and_ui_setup(self):
+        root = Path(__file__).resolve().parents[2]
+        channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
+        expected = mac_ui.expected_payload(1, "base", "head", "tree")
+        self.assertEqual(channel, expected["rust"])
+        setup = (root / ".github/actions/rust-test-setup/action.yml").read_text().splitlines()
+        self.assertIn(f"- uses: dtolnay/rust-toolchain@{channel}", [line.strip() for line in setup])
 
 
 class ReceiptTests(CheckoutCase):

@@ -41,7 +41,7 @@ fn composition_input(event: &Event) -> Option<ChatUiRuntimeInput> {
         Event::ImePreedit { text, cursor } => Some(composition(
             ChatUiRuntimeCompositionPhase::Update,
             text.clone(),
-            cursor.map_or_else(|| text.len(), |(_, end)| end),
+            cursor.map_or(text.len(), |(_, end)| end),
         )),
         Event::ImeCommit(text) => Some(ChatUiRuntimeInput::ImeCommit(text.clone())),
         Event::ImeDisabled => Some(ChatUiRuntimeInput::ImeCancel),

@@ -23,7 +23,7 @@ class V8CaptureDriverTests(unittest.TestCase):
         from capture_driver import run_capture
         import subprocess
         environment={'GITHUB_ACTIONS':'true','GITHUB_EVENT_NAME':'pull_request',
-            'GITHUB_REPOSITORY':'HiroyukiFuruno/katana-chat-ui','GITHUB_JOB':'mac-workspace-all-features',
+            'GITHUB_REPOSITORY':'yukiyukiyukihiro/katana-chat-ui','GITHUB_JOB':'mac-workspace-all-features',
             'GITHUB_RUN_ID':'40','GITHUB_RUN_ATTEMPT':'2'}
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory).resolve();output=root/'tmp/coverage-required/mac-40-2'

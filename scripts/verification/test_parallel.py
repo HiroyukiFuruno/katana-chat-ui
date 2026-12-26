@@ -40,9 +40,27 @@ class ParallelTests(CheckoutCase):
         target = self.root / 'tmp/target'
         listing = subprocess.CompletedProcess([], 0, 'container-id\n', '')
         details = subprocess.CompletedProcess([], 0,
-            '[{"Mounts":[{"Source":' + __import__('json').dumps(str(self.root)) + '}]}]', '')
+            '[{"Source":' + __import__('json').dumps(str(self.root)) + '}]\n', '')
         with patch('scripts.verification.resources.subprocess.run', side_effect=[listing, details]):
             self.assertTrue(docker_mounts(target))
+
+    def test_vanished_container_requires_a_fresh_mount_snapshot(self):
+        before = subprocess.CompletedProcess([], 0, 'old\n', '')
+        after = subprocess.CompletedProcess([], 0, 'new\n', '')
+        gone = subprocess.CalledProcessError(1, ['docker'], stderr='Error: No such object: old\n')
+        mounted = subprocess.CompletedProcess([], 0, '[{"Source":"/tmp/preserved"}]\n', '')
+        with patch('scripts.verification.resources.subprocess.run',
+                   side_effect=[before, gone, after, mounted]):
+            self.assertTrue(docker_mounts(Path('/tmp/preserved')))
+
+    def test_unstable_or_incomplete_mount_snapshot_fails_closed(self):
+        listing = subprocess.CompletedProcess([], 0, 'old\n', '')
+        missing = subprocess.CompletedProcess([], 0, '', '')
+        fail = subprocess.CalledProcessError(1, ['docker'], stderr='Error: No such object: old\n')
+        for values in ([listing, fail, listing], [listing, missing]):
+            with patch('scripts.verification.resources.subprocess.run', side_effect=values):
+                with self.assertRaises((RuntimeError, subprocess.CalledProcessError)):
+                    docker_mounts(self.root / 'tmp/target')
 
     def test_unavailable_container_inspection_is_not_treated_as_empty(self):
         with patch('scripts.verification.resources.subprocess.run',

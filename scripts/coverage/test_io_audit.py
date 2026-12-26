@@ -57,6 +57,21 @@ def independent_source_inventory(root):
 
 
 class FilesystemAuditTests(unittest.TestCase):
+    def test_component_lookup_matches_pathlib_and_retains_physical_checks(self):
+        from io_paths import CanonicalIO, _within
+        from artifacts import InvalidEvidence
+        root=Path('/catalog/agent')
+        for path in (root,root/'file',root.parent,Path('/catalog/agent-2'),Path('/catalog/Agent')):
+            self.assertEqual(_within(path,root),path.is_relative_to(root))
+        with tempfile.TemporaryDirectory() as temporary:
+            actual=Path(temporary).resolve()
+            io=CanonicalIO([root],{root:actual})
+            self.assertEqual(io.physical(root),actual)
+            self.assertEqual(io.canonical(actual/'item'),root/'item')
+            with self.assertRaises(InvalidEvidence):io.physical(Path('/catalog/agent-2/item'))
+            (actual/'item').symlink_to(actual/'other')
+            with self.assertRaises(InvalidEvidence):io.physical(root/'item')
+
     def test_actual_source_detection_matches_every_generated_call_not_a_fixed_count(self):
         expected, sources = independent_source_inventory(ROOT)
         rows = scan(ROOT)

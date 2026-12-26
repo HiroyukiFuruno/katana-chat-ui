@@ -32,11 +32,21 @@ Linux aarch64、Rust 1.100.1、3 jobs、debug 情報と incremental を無効化
 
 ## 保存済み証跡の再利用
 
-手元で明示的に指定した借用 target に限り、同じ checkout の `tmp/verification/managed-runs/<実行ID>/target-evidence.json` の絶対パスを `KCU_VERIFY_PRIOR_RECEIPTS` に指定できる。複数なら OS のパス区切りを使う。
+手元では同じ checkout の `tmp/verification/managed-runs/<実行ID>/target-evidence.json` の絶対パスを `KCU_VERIFY_PRIOR_RECEIPTS` に指定できる。複数なら OS のパス区切りを使う。新しい target でもファイル名と SHA-256 が同じ保存先を照合する。CI はこの指定を使わない。
 
 保存元と保存先の内容が一致し、所有者・モード・実パスの検査が通った場合にだけ保存先を再利用する。`reused` が真の記録は以前の保存先を参照するため、その保存先を削除しない。今回の検証結果、終了コード、カバレッジは毎回新たに取得する。
 
+KCU の linter を同じソースと 7 lock で 2 回計測した。毎回新しい target を使い、初回の保存は 97,223,737 バイト。2 回目は 61 件中 54 件を再利用し、新規保存は 20,495,178 バイトだった。各回の回収後に全保存ファイルの SHA-256 と LLVM の再集計を照合した。これは論理保存量の測定で、全量検査の削減率や APFS 上の空き容量とは区別する。
+
+### 使用中のため保持された一時出力
+
+1. `python3 -B -m scripts.verification.retained` で保存先ごとの参照元と論理サイズ、target の状態、一覧が未確定の記録を確認する。公開、失敗、再集計を含む確定済みの保存先、分類未確定の出力は削除しない。
+2. `python3 -B -m scripts.verification.retained "$RUN_ID"` で元の実行が所有する対象と容量を確認する。借用先、再作成されたディレクトリ、終了未確認の利用者、使用中や Docker の参照を判定できない場合は回収しない。
+3. 同じコマンドに `--apply` を付けると排他中に利用者とマウントを再確認し、必要な証跡を保管してからその一時出力だけを回収する。元の実行記録は維持し、別の `reclaim-*` に処理結果を残す。中断時の不完全な記録は自動で破棄しない。
+
 ## 開発機の Mac で完了した UI 検査
+
+通常の push では環境変数によるツールチェーン指定が外れる。リポジトリ直下の `rust-toolchain.toml` で CI の Rust と同じ版を選ぶ。更新時は Mac UI 証跡の照合条件、CI と LLVM 計測環境を合わせて検証する。
 
 Mac の標準 pre-push は全量検査に成功すると、表示した `run.json` の隣に `mac-ui.json` を作る。Draft PR の作成後、保守者は次の手順で検査結果をその PR に結び付けられる。実行 ID は `run.json` の親ディレクトリ名を使う。
 

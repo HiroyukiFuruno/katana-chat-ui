@@ -15,7 +15,7 @@ class CiContextTests(AdmissionTestSupport):
     def test_known_preflight_macos_ci_context_handoffs_without_local_controller(self):
         environment = known_ci_environment(
             GITHUB_WORKFLOW='release-preflight',
-            GITHUB_WORKFLOW_REF='HiroyukiFuruno/katana-chat-ui/.github/workflows/release-preflight.yml@refs/heads/main',
+            GITHUB_WORKFLOW_REF='yukiyukiyukihiro/katana-chat-ui/.github/workflows/release-preflight.yml@refs/heads/main',
             GITHUB_JOB='release-preflight-macos',
             GITHUB_EVENT_NAME='pull_request',
         )
@@ -28,7 +28,7 @@ class CiContextTests(AdmissionTestSupport):
             known_ci_environment(GITHUB_JOB='release-verify-native-linux-aarch64'),
             known_ci_environment(
                 GITHUB_WORKFLOW='release-preflight',
-                GITHUB_WORKFLOW_REF='HiroyukiFuruno/katana-chat-ui/.github/workflows/release-preflight.yml@refs/heads/main',
+                GITHUB_WORKFLOW_REF='yukiyukiyukihiro/katana-chat-ui/.github/workflows/release-preflight.yml@refs/heads/main',
                 GITHUB_JOB='release-preflight-native-linux-aarch64',
                 GITHUB_EVENT_NAME='pull_request',
             ),

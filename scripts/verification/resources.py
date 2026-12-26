@@ -47,20 +47,37 @@ def target_resource(root, run_id, configured):
     return {'path': str(target), 'owned': owned, 'identity': identity(target)}
 
 
-def docker_mounts(target):
+def _container_ids():
     listing = subprocess.run(['docker', 'ps', '-aq'], capture_output=True, text=True,
                              check=True, timeout=30)
-    identifiers = listing.stdout.split()
+    return listing.stdout.split()
+
+
+def _mount_list(identifiers):
     if not identifiers:
-        return False
-    details = subprocess.run(['docker', 'inspect', *identifiers], capture_output=True,
+        return []
+    details = subprocess.run(['docker', 'container', 'inspect', '--format',
+                              '{{json .Mounts}}', *identifiers], capture_output=True,
                              text=True, check=True, timeout=30)
-    for container in json.loads(details.stdout):
-        for mount in container.get('Mounts', []):
-            source = Path(mount['Source'])
-            if source == target or source in target.parents or target in source.parents:
-                return True
-    return False
+    rows = [json.loads(line) for line in details.stdout.splitlines()]
+    if len(rows) != len(identifiers) or not all(isinstance(row, list) for row in rows):
+        raise RuntimeError('incomplete Docker mount list')
+    return [Path(mount['Source']) for row in rows for mount in row]
+
+
+def docker_mounts(target):
+    identifiers = _container_ids()
+    try:
+        sources = _mount_list(identifiers)
+    except subprocess.CalledProcessError as error:
+        # --rm の終了と一覧取得が重なった場合のみ、残存・新規の全件を再取得する。
+        if not any(m in (error.stderr or '') for m in ('No such object:', 'No such container:')):
+            raise
+        current = _container_ids()
+        if not set(identifiers).difference(current):
+            raise
+        sources = _mount_list(current)
+    return any(p == target or p in target.parents or target in p.parents for p in sources)
 
 
 def available(root, resource):

@@ -7,7 +7,7 @@ import re
 import subprocess
 from common import require
 from io_paths import canonical_path, safe_components
-REPOSITORY = 'HiroyukiFuruno/katana-chat-ui'
+REPOSITORY = 'yukiyukiyukihiro/katana-chat-ui'
 CI_CONTEXTS = {
     ('Release', 'release-verify-macos'): ('.github/workflows/release.yml', {'pull_request', 'workflow_dispatch'}, True),
     ('Release', 'release-verify-native-linux-aarch64'): ('.github/workflows/release.yml', {'pull_request', 'workflow_dispatch'}, False),
