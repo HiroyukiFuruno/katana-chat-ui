@@ -4,12 +4,25 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import os
+from pathlib import Path
 import time
+import tomllib
+from unittest import TestCase
 from unittest.mock import patch
 
 from scripts.verification.records import digest, source_identity
 from scripts.verification.test_support import CheckoutCase
 from scripts.hooks import mac_ui, mac_receipt
+
+
+class ToolchainTests(TestCase):
+    def test_local_channel_matches_mac_receipt_and_ui_setup(self):
+        root = Path(__file__).resolve().parents[2]
+        channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
+        expected = mac_ui.expected_payload(1, "base", "head", "tree")
+        self.assertEqual(channel, expected["rust"])
+        setup = (root / ".github/actions/rust-test-setup/action.yml").read_text().splitlines()
+        self.assertIn(f"- uses: dtolnay/rust-toolchain@{channel}", [line.strip() for line in setup])
 
 
 class ReceiptTests(CheckoutCase):

@@ -15,6 +15,8 @@ class CheckoutCase(unittest.TestCase):
         subprocess.run(['git', 'init', '-q', str(self.root)], check=True,
                        capture_output=True)
         (self.root / '.gitignore').write_text('tmp/\n')
+        toolchain = Path(__file__).resolve().parents[2] / 'rust-toolchain.toml'
+        (self.root / toolchain.name).write_bytes(toolchain.read_bytes())
         for name in LOCKS:
             lock = self.root / name
             lock.parent.mkdir(parents=True, exist_ok=True)

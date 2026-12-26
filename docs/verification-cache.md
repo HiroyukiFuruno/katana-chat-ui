@@ -46,6 +46,8 @@ KCU の linter を同じソースと 7 lock で 2 回計測した。毎回新し
 
 ## 開発機の Mac で完了した UI 検査
 
+通常の push では環境変数によるツールチェーン指定が外れる。リポジトリ直下の `rust-toolchain.toml` で CI の Rust と同じ版を選ぶ。更新時は Mac UI 証跡の照合条件、CI と LLVM 計測環境を合わせて検証する。
+
 Mac の標準 pre-push は全量検査に成功すると、表示した `run.json` の隣に `mac-ui.json` を作る。Draft PR の作成後、保守者は次の手順で検査結果をその PR に結び付けられる。実行 ID は `run.json` の親ディレクトリ名を使う。
 
 ```sh
