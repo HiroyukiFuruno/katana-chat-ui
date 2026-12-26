@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 
 _EXPLICIT = ContextVar("coverage_explicit_io_required", default=False)
@@ -26,6 +26,14 @@ def safe_components(path):
         require(not current.is_symlink(), "symlink in I/O path")
     require(path.resolve(strict=False) == path, "physical alias in I/O path")
     return path
+
+
+def _within(path, root):
+    # 正規化済みの絶対パスの要素を比較する。物理パスは毎回別途検査する。
+    if isinstance(path, PurePosixPath):
+        prefix = root.parts
+        return path.parts[:len(prefix)] == prefix
+    return path.is_relative_to(root)
 
 
 class CanonicalIO:
@@ -58,16 +66,16 @@ class CanonicalIO:
 
     def physical(self, logical):
         path = canonical_path(logical)
-        roots = [root for root in self.bindings if path.is_relative_to(root)]
+        roots = [root for root in self.bindings if _within(path, root)]
         require(len(roots) == 1, "unbound canonical path")
         root = roots[0]
         result = safe_components(self.bindings[root] / path.relative_to(root))
-        require(result.is_relative_to(self.bindings[root]), "physical root escape")
+        require(_within(result, self.bindings[root]), "physical root escape")
         return result
 
     def canonical(self, physical):
         path = safe_components(canonical_path(physical))
-        roots = [root for root, actual in self.bindings.items() if path.is_relative_to(actual)]
+        roots = [root for root, actual in self.bindings.items() if _within(path, actual)]
         require(len(roots) == 1, "unbound physical path")
         root = roots[0]
         logical = root / path.relative_to(self.bindings[root])

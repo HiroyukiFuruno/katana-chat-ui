@@ -88,7 +88,10 @@ def verify_materialized(files,roots,bindings):
         require(path.is_file() and sha256(path)==record['sha256'] and path.stat().st_size==record['size']
                 and ('100755' if path.stat().st_mode&0o100 else '100644')==record['mode'],'materialized identity differs')
         root=next(Path(actual) for actual in bindings.values() if path.is_relative_to(actual))
-        expected_dirs.update(parent for parent in path.parents if parent!=root and parent.is_relative_to(root))
+        for parent in path.parents:
+            if parent == root:
+                break
+            expected_dirs.add(parent)
     for actual in bindings.values():
         for path in Path(actual).rglob('*'):
             safe_components(path)

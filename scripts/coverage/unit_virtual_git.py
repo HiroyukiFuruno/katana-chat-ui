@@ -1,6 +1,6 @@
 """UNIT-only virtual Git T metadata; never writes the candidate or executes Git."""
 from contextlib import contextmanager,ExitStack
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import patch
 from unit_v7_fixture import CODE_ROOT
 
@@ -9,12 +9,19 @@ from unit_v7_fixture import CODE_ROOT
 def virtual_code_git(engine):
     virtual=CODE_ROOT/'.git';physical=engine.f.workspace/'.git'
     originals={name:getattr(Path,name) for name in ('stat','read_bytes','rglob','is_dir','is_file','open')}
-    def mapped(path):return physical/path.relative_to(virtual) if path==virtual or path.is_relative_to(virtual) else path
+    prefix=virtual.parts
+    def mapped(path):
+        # 多数の読み出しで .git の外側の祖先 Path を毎回生成しない。
+        if not isinstance(path,PurePosixPath):
+            return physical/path.relative_to(virtual) if path.is_relative_to(virtual) else path
+        parts=path.parts
+        return physical.joinpath(*parts[len(prefix):]) if parts[:len(prefix)]==prefix else path
     def stat(path,*args,**kwargs):return originals['stat'](mapped(path),*args,**kwargs)
     def read(path):return originals['read_bytes'](mapped(path))
     def open_file(path,mode='r',*args,**kwargs):
-        if mapped(path)!=path and any(letter in mode for letter in 'wax+'):raise AssertionError('UNIT virtual Git is readonly')
-        return originals['open'](mapped(path),mode,*args,**kwargs)
+        actual=mapped(path)
+        if actual!=path and any(letter in mode for letter in 'wax+'):raise AssertionError('UNIT virtual Git is readonly')
+        return originals['open'](actual,mode,*args,**kwargs)
     def directory(path,*args,**kwargs):return originals['is_dir'](mapped(path),*args,**kwargs)
     def file(path,*args,**kwargs):return originals['is_file'](mapped(path),*args,**kwargs)
     def glob(path,*args,**kwargs):
