@@ -51,7 +51,9 @@ def command(root, out, name, argv, env=None, *, io=None):
 
 @io_operation
 def successful(record, diagnostics=False, *, io=None):
-    require(type(record['exit']) is int and record['exit'] == 0, 'command failed')
+    if type(record['exit']) is not int or record['exit'] != 0:
+        from command_failure import describe
+        raise InvalidEvidence(describe(record, io))
     if diagnostics:
         from artifacts import check_artifact
         require(not check_artifact(record['stderr'], io=io).read_bytes(), 'LLVM diagnostic, including warning')
