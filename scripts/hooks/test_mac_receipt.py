@@ -16,6 +16,11 @@ from scripts.hooks import mac_ui, mac_receipt
 
 
 class ToolchainTests(TestCase):
+    def test_fresh_local_toolchain_includes_quality_tools(self):
+        root = Path(__file__).resolve().parents[2]
+        config = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]
+        self.assertLessEqual({"rustfmt", "clippy"}, set(config.get("components", [])))
+
     def test_local_channel_matches_mac_receipt_and_ui_setup(self):
         root = Path(__file__).resolve().parents[2]
         channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
