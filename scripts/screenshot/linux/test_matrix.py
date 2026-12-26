@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import tempfile
 import unittest
@@ -82,6 +83,41 @@ class BaselineContract(unittest.TestCase):
                 "type": "RuntimeError", "message": "capture failed: empty-chat/floem"
             })
             self.assertEqual(set(summary["images"]), {"empty-chat/egui"})
+
+    def test_execution_record_keeps_run_identity_and_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            case_dir = Path(directory)
+            diagnostics = case_dir / "failure-diagnostics"
+            diagnostics.mkdir()
+            (diagnostics / "display-and-wm.txt").write_text("root", encoding="utf-8")
+            matrix.write_execution_record(
+                case_dir,
+                "gpui",
+                ["cargo", "run"],
+                42,
+                "2026-12-26T00:00:00+00:00",
+                "pid=42",
+                "2026-12-26T00:00:01+00:00",
+                "pid=42",
+                1,
+            )
+            record = json.loads((case_dir / "execution.json").read_text(encoding="utf-8"))
+            self.assertEqual(record["pid"], 42)
+            self.assertEqual(record["returncode"], 1)
+            self.assertEqual(record["failure_diagnostics"], ["failure-diagnostics/display-and-wm.txt"])
+            self.assertEqual(record["app_output"], str(case_dir / "capture.log"))
+
+    def test_binary_record_matches_configured_cargo_target_layout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            binary = target / "release" / "manual-host-gpui"
+            binary.parent.mkdir()
+            binary.write_bytes(b"binary")
+            with mock.patch.dict(matrix.os.environ, {"CARGO_TARGET_DIR": str(target)}):
+                record = matrix.binary_record("gpui")
+            self.assertEqual(record["path"], str(binary))
+            self.assertTrue(record["exists"])
+            self.assertEqual(record["sha256"], hashlib.sha256(b"binary").hexdigest())
 
 
 if __name__ == "__main__":
