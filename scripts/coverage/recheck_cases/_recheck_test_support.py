@@ -114,9 +114,9 @@ def known_ci_environment(**overrides):
     environment = {
         'GITHUB_ACTIONS': 'true',
         'GITHUB_WORKSPACE': str(ROOT),
-        'GITHUB_REPOSITORY': 'HiroyukiFuruno/katana-chat-ui',
+        'GITHUB_REPOSITORY': 'yukiyukiyukihiro/katana-chat-ui',
         'GITHUB_WORKFLOW': 'Release',
-        'GITHUB_WORKFLOW_REF': 'HiroyukiFuruno/katana-chat-ui/.github/workflows/release.yml@refs/heads/main',
+        'GITHUB_WORKFLOW_REF': 'yukiyukiyukihiro/katana-chat-ui/.github/workflows/release.yml@refs/heads/main',
         'GITHUB_JOB': 'release-verify-macos',
         'GITHUB_EVENT_NAME': 'workflow_dispatch',
         'GITHUB_SHA': 'a' * 40,

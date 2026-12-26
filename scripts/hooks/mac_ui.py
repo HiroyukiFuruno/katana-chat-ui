@@ -8,7 +8,7 @@ import sys
 import time
 from datetime import datetime
 
-REPO = 'HiroyukiFuruno/katana-chat-ui'
+REPO = 'yukiyukiyukihiro/katana-chat-ui'
 MARKER = '<!-- kcu-mac-ui-v1 -->\n'
 SCOPE = ['manual-ui-check', 'storybook-check', 'host-e2e', 'harness-screenshot-check']
 AGE = 24 * 60 * 60

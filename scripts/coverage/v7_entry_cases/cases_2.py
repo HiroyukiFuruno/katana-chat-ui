@@ -37,7 +37,7 @@ class V7NativeWorkflowTests(unittest.TestCase):
                 return unit_docker_image(argv,**kwargs)
             if argv[0]!='docker':generate_unit_native_run(f,argv,kwargs['cwd'])
             return subprocess.CompletedProcess(argv,0)
-        environment={'GITHUB_ACTIONS':'true','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_REPOSITORY':'HiroyukiFuruno/katana-chat-ui',
+        environment={'GITHUB_ACTIONS':'true','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_REPOSITORY':'yukiyukiyukihiro/katana-chat-ui',
             'GITHUB_JOB':'native','GITHUB_SHA':f.head,'GITHUB_RUN_ID':'11','GITHUB_RUN_ATTEMPT':'1'}
         with patch.dict('os.environ',environment),patch('urllib.request.build_opener',return_value=http), \
              patch('subprocess.run',side_effect=command):

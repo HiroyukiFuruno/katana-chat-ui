@@ -169,7 +169,7 @@ class UnitArchiveHTTP:
         import re
         import urllib.error
         url=request.full_url;self.requests.append(url)
-        primary=re.fullmatch('https://api.github.com/repos/HiroyukiFuruno/katana-chat-ui/actions/artifacts/([0-9]+)/zip',url)
+        primary=re.fullmatch('https://api.github.com/repos/yukiyukiyukihiro/katana-chat-ui/actions/artifacts/([0-9]+)/zip',url)
         if primary:
             location='https://unit.blob.core.windows.net/'+primary[1]+'.zip'
             raise urllib.error.HTTPError(url,302,'UNIT only redirect',{'Location':location},None)
