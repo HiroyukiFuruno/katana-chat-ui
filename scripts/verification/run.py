@@ -42,7 +42,7 @@ def execute(root, plan, environment):
     temporary.mkdir(exist_ok=True)
     env = dict(environment, CARGO_TARGET_DIR=str(target), TMPDIR=str(temporary))
     prior_receipts = ()
-    if not resource['owned'] and not any(key in environment for key in ('CI', 'GITHUB_ACTIONS', 'GITHUB_EVENT_NAME')):
+    if not any(key in environment for key in ('CI', 'GITHUB_ACTIONS', 'GITHUB_EVENT_NAME')):
         prior_receipts = tuple(filter(None, environment.get('KCU_VERIFY_PRIOR_RECEIPTS', '').split(os.pathsep)))
     state = {'schema': 'kcu-verification-run-v1', 'run_id': run_id, 'root': str(root),
              'source_before': source, 'target': resource, 'plan': plan,

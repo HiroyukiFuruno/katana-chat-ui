@@ -51,17 +51,19 @@ def load_index(receipts, output):
                     or (parts[0] != path.parent.name and row.get('reused') is not True)):
                 raise ValueError('prior evidence save path leaves target-evidence')
             _regular(saved, 'prior evidence artifact')
-            index.setdefault(row['original'], []).append((row, saved))
+            # 実行ごとに target は異なる。候補を絞り、実体の照合は保存直前に行う。
+            key = (Path(row['original']).name, row['sha256'])
+            index.setdefault(key, []).append(saved)
     return index
 
 
 def reusable(source, target, expected, index, digest):
     """Return a verified old save, or fail on a corrupt matching record."""
-    for row, saved in index.get(str(source), ()):
+    for saved in index.get((source.name, expected), ()):
+        _no_symlink(saved, saved.parent)
+        _regular(saved, 'prior evidence artifact')
         if saved.is_relative_to(target) or saved.samefile(source):
             raise ValueError('prior evidence artifact references the active target')
-        if row['sha256'] != expected:
-            continue
         if digest(saved) != expected:
             raise ValueError('prior evidence artifact SHA-256 differs')
         if stat.S_IMODE(saved.stat().st_mode) != stat.S_IMODE(source.stat().st_mode):
