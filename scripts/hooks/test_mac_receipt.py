@@ -16,6 +16,23 @@ from scripts.hooks import mac_ui, mac_receipt
 
 
 class ToolchainTests(TestCase):
+    def test_capture_and_aggregate_preinstall_every_required_component(self):
+        root = Path(__file__).resolve().parents[2]
+        config = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]
+        coverage = ".github/actions/coverage-toolchain"
+        workflow = (root / ".github/workflows/ci.yml").read_text()
+        producer = workflow.split("\n  mac-workspace-all-features:", 1)[1].split("\n  native:", 1)[0]
+        aggregate = workflow.split("\n  coverage:", 1)[1].split("\n  ui-harness:", 1)[0]
+        tools = (root / ".github/actions/coverage-mac-tools/action.yml").read_text()
+        self.assertIn("uses: ./.github/actions/coverage-mac-tools", producer)
+        for steps in (tools, aggregate):
+            self.assertIn(f"uses: ./{coverage}\n", steps)
+        setup = (root / coverage / "action.yml").read_text().splitlines()
+        self.assertIn("toolchain: " + config["channel"], [line.strip() for line in setup])
+        components, = [line.partition(":")[2] for line in setup if line.strip().startswith("components:")]
+        self.assertEqual({item.strip() for item in components.split(",")},
+                         {"llvm-tools-preview", *config["components"]})
+
     def test_fresh_local_toolchain_includes_quality_tools(self):
         root = Path(__file__).resolve().parents[2]
         config = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]
