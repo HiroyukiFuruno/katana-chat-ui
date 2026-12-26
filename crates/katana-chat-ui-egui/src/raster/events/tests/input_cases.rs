@@ -48,6 +48,23 @@ fn active_range_preserves_the_japanese_ime_caret() {
 }
 
 #[test]
+fn missing_or_trailing_range_places_caret_at_utf8_end() {
+    for active_range_chars in [None, Some(1..3), Some(1..4)] {
+        assert_eq!(
+            composition(egui::ImeEvent::Preedit {
+                text: "日本😀".to_string(),
+                active_range_chars,
+            }),
+            Some(Input::ImeComposition {
+                phase: super::Phase::Update,
+                preedit: "日本😀".to_string(),
+                caret: "日本😀".len(),
+            })
+        );
+    }
+}
+
+#[test]
 fn active_range_preserves_the_emoji_ime_caret() {
     assert_eq!(
         composition(egui::ImeEvent::Preedit {

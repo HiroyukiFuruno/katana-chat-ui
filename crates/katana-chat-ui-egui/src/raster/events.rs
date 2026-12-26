@@ -110,7 +110,7 @@ fn composition(event: egui::ImeEvent) -> Option<Input> {
         } => Some(Input::ImeComposition {
             phase: Phase::Update,
             caret: active_range_chars
-                .map_or_else(|| text.len(), |range| char_byte_offset(&text, range.end)),
+                .map_or(text.len(), |range| char_byte_offset(&text, range.end)),
             preedit: text,
         }),
         egui::ImeEvent::Commit(text) => Some(Input::ImeCommit(text)),
@@ -122,7 +122,7 @@ fn composition(event: egui::ImeEvent) -> Option<Input> {
 fn char_byte_offset(text: &str, char_offset: usize) -> usize {
     text.char_indices()
         .nth(char_offset)
-        .map_or_else(|| text.len(), |(byte_offset, _)| byte_offset)
+        .map_or(text.len(), |(byte_offset, _)| byte_offset)
 }
 
 #[cfg(test)]
